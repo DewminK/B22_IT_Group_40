@@ -1,0 +1,21 @@
+{
+  "name": "b22_it_group_40",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@badeball/cypress-cucumber-preprocessor": "^28.0.1",
+    "@bahmutov/cypress-esbuild-preprocessor": "^2.2.8",
+    "cypress": "^16.6.0",
+    "esbuild": "^0.28.2"
+  },
+  "cypress-cucumber-preprocessor": {
+  "stepDefinitions": "cypress/support/step_definitions/**/*.js"
+  }
+}
