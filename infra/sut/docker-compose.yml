@@ -1,0 +1,33 @@
+# QA Training App + MySQL. Started and destroyed for each Jenkins build.
+# The JAR, application.yml and db.env live in /opt/qa-app on EC2, not in GitHub.
+name: qa-sut
+
+services:
+  qa-db:
+    image: mysql:8.0
+    env_file:
+      - /opt/qa-app/db.env
+    healthcheck:
+      # TCP on purpose: it only answers once MySQL has finished creating the database.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks:
+      - ci-net
+
+  qa-app:
+    image: eclipse-temurin:21-jre
+    working_dir: /app
+    command: ["java", "-Xmx512m", "-jar", "qa-training-app.jar"]
+    volumes:
+      - /opt/qa-app:/app:ro
+    depends_on:
+      qa-db:
+        condition: service_healthy
+    networks:
+      - ci-net
+
+networks:
+  ci-net:
+    external: true
