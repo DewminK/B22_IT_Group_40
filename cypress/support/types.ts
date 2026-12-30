@@ -1,5 +1,3 @@
-/** Shapes of the QA Training App API responses. Every API answers with { success, message, data | errors }. */
-
 export interface ApiResponse<T = unknown> {
   success: boolean;
   message: string;
@@ -7,7 +5,6 @@ export interface ApiResponse<T = unknown> {
   errors?: Record<string, string>;
 }
 
-/** One page of a list API. Pages start at 1. */
 export interface Page<T> {
   content: T[];
   page: number;
@@ -18,7 +15,6 @@ export interface Page<T> {
   last: boolean;
 }
 
-/** GET /api/admin/dashboard/summary */
 export interface Summary {
   categories: { mainCategories: number; subCategories: number };
   plants: { total: number; lowStock: number };
@@ -64,7 +60,6 @@ export interface User {
   registeredAt: string;
 }
 
-/** POST /api/admin/auth/login and POST /api/client/public/auth/login */
 export interface LoginData {
   token: string;
   tokenType: string;
