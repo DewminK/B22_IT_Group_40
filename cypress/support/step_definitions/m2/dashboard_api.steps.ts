@@ -1,7 +1,3 @@
-/**
- * Member 2: Admin Dashboard summary API (TC-DASH-API-01..06).
- * The test data steps ("these plants exist ...", "at least one ... exist") are also used by dashboard_ui.feature.
- */
 import { DataTable, Given, Then, When } from "@badeball/cypress-cucumber-preprocessor";
 import {
   adminApi,
@@ -20,10 +16,7 @@ import {
 import { cents, ctx } from "../../context";
 import type { Category, Page, Plant, Sale, Summary, User } from "../../types";
 
-/** Name under which the Dashboard summary response is kept. */
 const SUMMARY_RESPONSE = "Dashboard summary";
-
-/** The summary from the "Dashboard summary" response of this scenario. */
 function summary(): Summary {
   const res = ctx.responses[SUMMARY_RESPONSE];
   expect(res?.body?.data, `summary data in the "${SUMMARY_RESPONSE}" response`).to.be.an("object");
@@ -128,9 +121,7 @@ Then("the summary sales match the list from GET \\/api\\/admin\\/sales on all pa
   });
 });
 
-// ---------------------------------------------------------------- sales
-
-// Each response is kept by name ("sale of Plant A") so the Then steps can check it afterwards.
+//Sales
 
 When("the Admin sells {int} of {string}", (quantity: number, plant: string) => {
   adminSale(plant, quantity).then((res) => keepResponse(`sale of ${plant}`, res));

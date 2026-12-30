@@ -15,7 +15,7 @@ Feature: Admin Dashboard summary API
     And at least one main category and one sub-category exist
     And at least one Active and one Inactive Client account exist
     When the Admin requests the Dashboard summary
-    Then the response status is 200
+    Then the response status is 200 
     And the response message is "Dashboard summary retrieved successfully"
     And the summary categories match the list from GET /api/admin/categories
     And the summary users match the lists from GET /api/admin/users with the status All, Active and Inactive
