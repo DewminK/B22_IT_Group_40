@@ -25,14 +25,6 @@ Given("the application is running", () => {
   publicApi("GET", ENDPOINTS.health).its("status").should("eq", 200);
 });
 
-Given("an Admin token is obtained from the Admin login API", () => {
-  cy.adminToken().should("be.a", "string").and("not.be.empty");
-});
-
-Given("a Client token is obtained from the Client login API", () => {
-  cy.clientToken().should("be.a", "string").and("not.be.empty");
-});
-
 // ---------------------------------------------------------------- requests
 
 When("the Admin sends a {word} request to {string}", (method: Method, url: string) => {

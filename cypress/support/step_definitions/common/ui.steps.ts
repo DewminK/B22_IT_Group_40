@@ -1,13 +1,9 @@
 /**
- * Shared UI steps: the Admin login, page title and address, the Admin left navigation panel,
+ * Shared UI steps: the page title and address, the Admin left navigation panel,
  * and the filters and sortable column headers of the Admin list pages.
  */
-import { DataTable, Given, Then, When } from "@badeball/cypress-cucumber-preprocessor";
+import { DataTable, Then, When } from "@badeball/cypress-cucumber-preprocessor";
 import { exactly, waitForListReload } from "../../ui";
-
-Given("the Admin is logged in", () => {
-  cy.loginAdminUI();
-});
 
 Then("the browser tab title is {string}", (title: string) => {
   cy.title().should("eq", title);

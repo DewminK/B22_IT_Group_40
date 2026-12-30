@@ -4,6 +4,7 @@
  */
 import { DataTable, Given, Then, When } from "@badeball/cypress-cucumber-preprocessor";
 import { createPlant, testPlant } from "../../api";
+import { submitLoginForm } from "../../auth";
 import { ctx, fillTokens, type PageVisit } from "../../context";
 
 const REGISTER_API = "**/api/client/public/auth/register";
@@ -264,9 +265,7 @@ When("the Client logs in with the username {string} and the password {string}", 
   // Note the login page as it was reached (TC-REG-UI-12 checks its returnTo value and message).
   cy.get('[data-testid="login-form"]').should("be.visible");
   noteVisit("before logging in");
-  cy.get('[data-testid="login-username"]').type(fillTokens(username));
-  cy.get('[data-testid="login-password"]').type(fillTokens(password), { log: false });
-  cy.get('[data-testid="login-submit"]').click();
+  submitLoginForm(fillTokens(username), fillTokens(password));
 });
 
 // ---------------------------------------------------------------- returnTo (TC-REG-UI-12)

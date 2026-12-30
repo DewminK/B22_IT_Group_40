@@ -4,8 +4,9 @@
  */
 import { Given, When, Then } from "@badeball/cypress-cucumber-preprocessor";
 import { adminListAll, ENDPOINTS, keepResponse, publicApi } from "../../api";
+import { credentials, loginRequest } from "../../auth";
 import { ctx, fillTokens } from "../../context";
-import type { LoginData, User } from "../../types";
+import type { User } from "../../types";
 
 When("a registration request is sent with:", (body: string) => {
   publicApi("POST", ENDPOINTS.register, JSON.parse(fillTokens(body))).then((res) => (ctx.res = res));
@@ -41,12 +42,12 @@ Given("a Client account with the username {string} exists", (username: string) =
 });
 
 Given("the Admin account {string} exists", (username: string) => {
-  cy.env(["adminUsername", "adminPassword"], { log: false }).then(({ adminUsername, adminPassword }) => {
-    expect(adminUsername, "adminUsername in cypress.env.json").to.eq(username);
-    publicApi<LoginData>("POST", ENDPOINTS.adminLogin, { username: adminUsername, password: adminPassword }).then((res) => {
-      expect(res.status, "Admin login").to.eq(200);
-      expect(res.body.data!.user.role, "role").to.eq("ADMIN");
-    });
+  credentials("admin").then((saved) => {
+    expect(saved.username, "adminUsername in cypress.env.json").to.eq(username);
+  });
+  loginRequest("admin").then((res) => {
+    expect(res.status, "Admin login").to.eq(200);
+    expect(res.body.data!.user.role, "role").to.eq("ADMIN");
   });
 });
 
