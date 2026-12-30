@@ -19,14 +19,12 @@ function namedResponse(name: string): Cypress.Response<any> {
   return res;
 }
 
-// ---------------------------------------------------------------- preconditions
-
+// Pre Conditions
 Given("the application is running", () => {
   publicApi("GET", ENDPOINTS.health).its("status").should("eq", 200);
 });
 
-// ---------------------------------------------------------------- requests
-
+//Requests
 When("the Admin sends a {word} request to {string}", (method: Method, url: string) => {
   adminApi(method, fillTokens(url)).then((res) => keepResponse(`${method} ${url}`, res));
 });
