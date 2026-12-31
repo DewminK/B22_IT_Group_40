@@ -68,6 +68,7 @@ Cypress.Commands.add("loginAdminUI", () => {
         },
       },
     );
+    cy.visit("/admin/dashboard");
   });
 });
 
