@@ -76,4 +76,11 @@ Feature: Category Management API
     Then the response status is 400
     And the response message is "Page must be 1 or greater"
 
-    
+  @M3 @TC-CAT-API-08
+  Scenario: TC-CAT-API-08 Main category list excludes the specified category
+    Given the application is running
+    And an Admin token is obtained from the Admin login API
+    When the Admin requests main categories excluding category IDs 2 and 1
+    Then both main category responses contain the expected categories
+
+  

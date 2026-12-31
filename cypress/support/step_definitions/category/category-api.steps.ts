@@ -161,3 +161,57 @@ Then("both category pages are returned successfully without duplicate records", 
   expect(secondCategoryId, "page 2 must not repeat page 1 category")
     .not.to.eq(firstCategoryId);
 });
+
+When("the Admin requests main categories excluding category IDs 2 and 1", () => {
+  adminApi<Category[]>(
+    "GET",
+    `${ENDPOINTS.categories}/main?excludeId=2`,
+  )
+    .then((res) => {
+      keepResponse("main categories excluding ID 2", res);
+    })
+    .then(() =>
+      adminApi<Category[]>(
+        "GET",
+        `${ENDPOINTS.categories}/main?excludeId=1`,
+      ),
+    )
+    .then((res) => {
+      keepResponse("main categories excluding ID 1", res);
+    });
+});
+
+Then("both main category responses contain the expected categories", () => {
+  const responseExclude2 = ctx.responses["main categories excluding ID 2"];
+  const responseExclude1 = ctx.responses["main categories excluding ID 1"];
+
+  expect(responseExclude2.status).to.eq(200);
+  expect(responseExclude1.status).to.eq(200);
+
+  const categoriesExclude2 = (
+    responseExclude2.body as ApiResponse<Category[]>
+  ).data!;
+
+  const categoriesExclude1 = (
+    responseExclude1.body as ApiResponse<Category[]>
+  ).data!;
+
+  // Excluding subcategory ID 2 should not remove main category ID 1.
+  expect(categoriesExclude2.map((category) => category.id)).to.include(1);
+  expect(categoriesExclude2.some((category) => category.id === 2)).to.be.false;
+
+  // Excluding main category ID 1 should remove it from the main category list.
+  expect(categoriesExclude1.some((category) => category.id === 1)).to.be.false;
+
+  // All remaining main categories should be present in both responses.
+  const remainingIds = categoriesExclude2
+  .map((category) => category.id)
+  .filter((id) => id !== 1)
+  .sort((a, b) => a - b);
+
+  const expectedIds = categoriesExclude1
+    .map((category) => category.id)
+    .sort((a, b) => a - b);
+
+  expect(remainingIds).to.deep.equal(expectedIds);
+});
