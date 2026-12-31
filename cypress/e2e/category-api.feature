@@ -23,3 +23,14 @@ Feature: Category Management API
       | searchTerm |
       | ind        |
       | IND        |
+
+  @M3 @TC-CAT-API-03
+  Scenario: TC-CAT-API-03 Searching for a non-existing category returns empty results
+    Given the application is running
+    And an Admin token is obtained from the Admin login API
+    When the Admin sends a GET request to "/api/admin/categories?search=xyz"
+    Then the response status is 200
+    And the response field "success" is true
+    And the category search results are empty
+
+

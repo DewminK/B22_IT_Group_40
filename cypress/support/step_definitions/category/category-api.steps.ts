@@ -53,3 +53,9 @@ Then("all returned categories match the search term {string}", (searchTerm: stri
     expect(name.toLowerCase()).to.include(searchTerm.toLowerCase());
   });
 });
+Then("the category search results are empty", () => {
+  const data = categoryPage();
+
+  expect(data.content, "category search results").to.be.an("array").that.is.empty;
+  expect(data.totalElements, "totalElements").to.eq(0);
+});
