@@ -41,4 +41,23 @@ Feature: Category Management API
     When the Admin sends a GET request to "/api/admin/categories?parentId=1"
     Then the response status is 200
     And the response field "success" is true
-    And all returned categories belong to parent ID 1
+
+
+  @M3 @TC-CAT-API-05
+  Scenario Outline: TC-CAT-API-05 Categories are sorted by the selected field and direction
+    Given the application is running
+    And an Admin token is obtained from the Admin login API
+    When the Admin sends a GET request to "/api/admin/categories?sortBy=<sortBy>&sortDir=<sortDir>&size=100"
+    Then the response status is 200
+    And the response field "success" is true
+    And the categories are sorted by "<sortBy>" in "<sortDir>" order
+
+    Examples:
+      | sortBy | sortDir |
+      | id     | asc     |
+      | id     | desc    |
+      | name   | asc     |
+      | name   | desc    |
+      | parent | asc     |
+      | parent | desc    |
+

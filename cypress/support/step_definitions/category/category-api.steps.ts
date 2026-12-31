@@ -10,6 +10,11 @@ function categoryPage(): Page<Category> {
   return body.data;
 }
 
+/** Compare two category names alphabetically. */
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 Given("at least two categories exist", () => {
   // Creates a main and a sub-category only if there is no sub-category yet.
   // The shared After hook deletes anything this creates.
@@ -40,6 +45,7 @@ Then("the response has the pagination information for the default first page", (
   expect(data.first, "first").to.eq(true);
   expect(data.last, "last").to.eq(data.totalPages === 1);
 });
+
 Then("all returned categories match the search term {string}", (searchTerm: string) => {
   const categories = categoryPage().content;
 
@@ -53,6 +59,7 @@ Then("all returned categories match the search term {string}", (searchTerm: stri
     expect(name.toLowerCase()).to.include(searchTerm.toLowerCase());
   });
 });
+
 Then("the category search results are empty", () => {
   const data = categoryPage();
 
@@ -69,3 +76,50 @@ Then("all returned categories belong to parent ID {int}", (parentId: number) => 
     expect(category.parentId).to.eq(parentId);
   });
 });
+
+Then(
+  "the categories are sorted by {string} in {string} order",
+  (sortBy: string, sortDir: string) => {
+    const categories = categoryPage().content;
+
+    expect(categories, "categories to sort").to.have.length.at.least(2);
+    expect(sortBy).to.be.oneOf(["id", "name", "parent"]);
+    expect(sortDir).to.be.oneOf(["asc", "desc"]);
+
+    const direction = sortDir === "asc" ? 1 : -1;
+
+    const expected = [...categories].sort((a, b) => {
+      let comparison = 0;
+
+      if (sortBy === "id") {
+        comparison = a.id - b.id;
+      } else if (sortBy === "name") {
+        comparison = compareText(a.name, b.name);
+      } else {
+        // Categories without a parent come first in ascending order.
+        if (a.parentName === null && b.parentName !== null) {
+          comparison = -1;
+        } else if (a.parentName !== null && b.parentName === null) {
+          comparison = 1;
+        } else if (a.parentName !== null && b.parentName !== null) {
+          comparison = compareText(a.parentName, b.parentName);
+        }
+      }
+
+      // Reverse the main sorting order for descending requests.
+      if (comparison !== 0) {
+        return comparison * direction;
+      }
+
+      // Equal sorting values are ordered by category ID.
+      return a.id - b.id;
+    });
+
+    const actualIds = categories.map((category) => category.id);
+    const expectedIds = expected.map((category) => category.id);
+
+    expect(actualIds, `${sortBy} sorting in ${sortDir} order`)
+      .to.deep.equal(expectedIds);
+  }
+);
+
