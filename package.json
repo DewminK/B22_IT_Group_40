@@ -6,6 +6,10 @@
   "scripts": {
     "cy:open": "cypress open",
     "test": "cypress run",
+    "test:m2": "cypress run --expose tags=@m2",
+    "test:m2:api": "cypress run --expose \"tags=@m2 and @api\"",
+    "test:m2:ui": "cypress run --expose \"tags=@m2 and @ui\"",
+    "test:m2:no-known-bugs": "cypress run --expose \"tags=@m2 and not @known-bug\"",
     "check:steps": "node scripts/check-steps.cjs",
     "typecheck": "tsc --noEmit"
   },
