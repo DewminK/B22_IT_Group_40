@@ -284,3 +284,22 @@ Then("the category creation is rejected because the name already exists", () => 
   expect(body.message).to.eq("Validation failed");
   expect(body.errors?.name).to.eq("Category name already exists");
 });
+
+When("the Admin creates a third-level category", () => {
+  adminApi<Category>("POST", ENDPOINTS.categories, {
+    name: "GrandKid",
+    parentId: 2,
+  }).then((res) => keepResponse("third-level category", res));
+});
+
+Then("the category creation is rejected because the parent is not a main category", () => {
+  const response = ctx.responses["third-level category"];
+  const body = response.body as ApiResponse<Category>;
+
+  expect(response.status).to.eq(400);
+  expect(body.success).to.eq(false);
+  expect(body.message).to.eq("Validation failed");
+  expect(body.errors?.parentId).to.eq(
+    "Parent category must be a main category",
+  );
+});

@@ -100,3 +100,9 @@ Scenario: Verify that the API prevents a duplicate category name under the same 
   Given an Admin token is obtained from the Admin login API
   When the Admin creates a duplicate main category named "indoor"
   Then the category creation is rejected because the name already exists
+
+@TC-CAT-API-12
+Scenario: Verify that the API prevents creating a third-level category
+  Given an Admin token is obtained from the Admin login API
+  When the Admin creates a third-level category
+  Then the category creation is rejected because the parent is not a main category
