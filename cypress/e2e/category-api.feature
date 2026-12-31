@@ -112,3 +112,9 @@ Scenario: Verify that the API updates an existing category successfully
   Given an Admin token is obtained from the Admin login API
   When the Admin updates category ID 2 with the new details
   Then the category update succeeds and the original details are restored
+
+@TC-CAT-API-14
+Scenario: Verify that the API prevents deleting a category that has subcategories
+  Given an Admin token is obtained from the Admin login API
+  When the Admin attempts to delete main category ID 1
+  Then the category deletion is rejected because it has subcategories

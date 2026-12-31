@@ -343,3 +343,20 @@ Then("the category update succeeds and the original details are restored", () =>
   expect(restoreBody.data!.name).to.eq("PlantCare");
   expect(restoreBody.data!.parentId).to.eq(1);
 });
+
+When("the Admin attempts to delete main category ID 1", () => {
+  adminApi<Category>("DELETE", `${ENDPOINTS.categories}/1`).then((res) =>
+    keepResponse("delete category with subcategories", res),
+  );
+});
+
+Then("the category deletion is rejected because it has subcategories", () => {
+  const response = ctx.responses["delete category with subcategories"];
+  const body = response.body as ApiResponse<Category>;
+
+  expect(response.status).to.eq(409);
+  expect(body.success).to.eq(false);
+  expect(body.message).to.eq(
+    "Category cannot be deleted because it has 3 sub-categories.",
+  );
+});
