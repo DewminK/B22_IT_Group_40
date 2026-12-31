@@ -18,3 +18,13 @@ Feature: Category Management UI
     And the category results include "Indoor"
     And the Admin searches categories for "IND"
     And the category results include "Indoor"
+
+  @TC-CAT-UI-03
+  Scenario: Verify that the specified empty-result message is displayed when no category matches
+    Given the Admin is logged in
+    When the Admin clicks "Categories" in the left navigation panel
+    Then the page "/admin/categories" is displayed
+    And the Admin searches categories for "xyz"
+    And no category records are displayed
+    And the empty-result message "No category found" is displayed
+    And the category list summary is empty

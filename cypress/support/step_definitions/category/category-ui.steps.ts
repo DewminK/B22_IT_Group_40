@@ -37,14 +37,32 @@ Then("main categories show a dash in the Parent column", () => {
 });
 
 When("the Admin searches categories for {string}", (term: string) => {
-  waitForListReload(() => {
-    cy.get('[data-testid="category-search"]')
-      .clear()
-      .type(`${term}{enter}`);
-  });
+  cy.get("tbody tr", { log: false }).invoke("attr", "data-stale", "true");
+
+  cy.get('[data-testid="category-search"]')
+    .clear()
+    .type(`${term}{enter}`);
+
+  cy.get("tbody tr[data-stale]", { log: false }).should("not.exist");
 });
 
 Then("the category results include {string}", (name: string) => {
   cy.contains("tbody tr td:nth-child(2)", exactly(name))
     .should("be.visible");
+});
+
+Then("no category records are displayed", () => {
+  cy.get("tbody td.category-name").should("not.exist");
+});
+
+Then("the empty-result message {string} is displayed", (message: string) => {
+  cy.get('[data-testid="categories-empty"]')
+    .should("be.visible")
+    .and("have.text", message);
+});
+
+Then("the category list summary is empty", () => {
+  cy.get('[data-testid="list-summary"]').should(($summary) => {
+    expect($summary.text().trim()).to.eq("");
+  });
 });
