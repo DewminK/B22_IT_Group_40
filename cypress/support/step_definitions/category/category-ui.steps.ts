@@ -1,5 +1,5 @@
-import { Then } from "@badeball/cypress-cucumber-preprocessor";
-
+import { Then, When } from "@badeball/cypress-cucumber-preprocessor";
+import { waitForListReload, exactly } from "../../ui";
 Then(
   "the category table displays the columns ID, Name, Parent and Actions",
   () => {
@@ -34,4 +34,17 @@ Then("main categories show a dash in the Parent column", () => {
     .should(($cell) => {
       expect($cell.text().trim()).to.eq("—");
     });
+});
+
+When("the Admin searches categories for {string}", (term: string) => {
+  waitForListReload(() => {
+    cy.get('[data-testid="category-search"]')
+      .clear()
+      .type(`${term}{enter}`);
+  });
+});
+
+Then("the category results include {string}", (name: string) => {
+  cy.contains("tbody tr td:nth-child(2)", exactly(name))
+    .should("be.visible");
 });
