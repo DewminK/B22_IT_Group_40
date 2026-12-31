@@ -61,3 +61,9 @@ Feature: Category Management API
       | parent | asc     |
       | parent | desc    |
 
+  @M3 @TC-CAT-API-06
+  Scenario: TC-CAT-API-06 Pagination returns the next category without duplicates
+    Given the application is running
+    And an Admin token is obtained from the Admin login API
+    When the Admin retrieves category page 1 and page 2 with page size 1
+    Then both category pages are returned successfully without duplicate records

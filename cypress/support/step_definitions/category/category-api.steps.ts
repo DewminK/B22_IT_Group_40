@@ -1,5 +1,5 @@
-import { Given, Then } from "@badeball/cypress-cucumber-preprocessor";
-import { adminListAll, ENDPOINTS, ensureCategoriesExist } from "../../api";
+import { Given, Then, When } from "@badeball/cypress-cucumber-preprocessor";
+import { adminApi, adminListAll, ENDPOINTS, ensureCategoriesExist, keepResponse } from "../../api";
 import { ctx } from "../../context";
 import type { ApiResponse, Category, Page } from "../../types";
 
@@ -123,3 +123,41 @@ Then(
   }
 );
 
+When("the Admin retrieves category page 1 and page 2 with page size 1", () => {
+  adminApi<Page<Category>>("GET", `${ENDPOINTS.categories}?page=1&size=1`)
+    .then((res) => {
+      keepResponse("category page 1", res);
+    })
+    .then(() =>
+      adminApi<Page<Category>>("GET", `${ENDPOINTS.categories}?page=2&size=1`),
+    )
+    .then((res) => {
+      keepResponse("category page 2", res);
+    });
+});
+
+Then("both category pages are returned successfully without duplicate records", () => {
+  const firstResponse = ctx.responses["category page 1"];
+  const secondResponse = ctx.responses["category page 2"];
+
+  expect(firstResponse.status, "page 1 status").to.eq(200);
+  expect(secondResponse.status, "page 2 status").to.eq(200);
+
+  const firstPage = (firstResponse.body as ApiResponse<Page<Category>>).data!;
+  const secondPage = (secondResponse.body as ApiResponse<Page<Category>>).data!;
+
+  expect(firstPage.content, "page 1 records").to.have.length(1);
+  expect(secondPage.content, "page 2 records").to.have.length(1);
+
+  expect(firstPage.page).to.eq(1);
+  expect(secondPage.page).to.eq(2);
+
+  expect(firstPage.totalElements).to.be.at.least(2);
+  expect(secondPage.totalElements).to.eq(firstPage.totalElements);
+
+  const firstCategoryId = firstPage.content[0].id;
+  const secondCategoryId = secondPage.content[0].id;
+
+  expect(secondCategoryId, "page 2 must not repeat page 1 category")
+    .not.to.eq(firstCategoryId);
+});
