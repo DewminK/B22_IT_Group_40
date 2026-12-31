@@ -95,3 +95,8 @@ Scenario: Verify that the API rejects a category name shorter than three charact
   When the Admin creates a category with a name shorter than three characters
   Then the category creation is rejected with a validation error
 
+@TC-CAT-API-11
+Scenario: Verify that the API prevents a duplicate category name under the same parent
+  Given an Admin token is obtained from the Admin login API
+  When the Admin creates a duplicate main category named "indoor"
+  Then the category creation is rejected because the name already exists

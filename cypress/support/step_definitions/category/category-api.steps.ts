@@ -267,3 +267,20 @@ Then("the category creation is rejected with a validation error", () => {
     "Category name must be between 3 and 10 characters",
   );
 });
+
+When('the Admin creates a duplicate main category named "indoor"', () => {
+  adminApi<Category>("POST", ENDPOINTS.categories, {
+    name: "indoor",
+    parentId: null,
+  }).then((res) => keepResponse("duplicate category", res));
+});
+
+Then("the category creation is rejected because the name already exists", () => {
+  const response = ctx.responses["duplicate category"];
+  const body = response.body as ApiResponse<Category>;
+
+  expect(response.status).to.eq(409);
+  expect(body.success).to.eq(false);
+  expect(body.message).to.eq("Validation failed");
+  expect(body.errors?.name).to.eq("Category name already exists");
+});
