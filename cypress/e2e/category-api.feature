@@ -83,4 +83,15 @@ Feature: Category Management API
     When the Admin requests main categories excluding category IDs 2 and 1
     Then both main category responses contain the expected categories
 
-  
+@TC-CAT-API-09
+Scenario: Verify that the API trims leading and trailing spaces when creating a main category
+  Given an Admin token is obtained from the Admin login API
+  When a main category is created with leading and trailing spaces
+  Then the category should be created successfully with the trimmed name
+
+@TC-CAT-API-10
+Scenario: Verify that the API rejects a category name shorter than three characters
+  Given an Admin token is obtained from the Admin login API
+  When the Admin creates a category with a name shorter than three characters
+  Then the category creation is rejected with a validation error
+

@@ -1,5 +1,12 @@
 import { Given, Then, When } from "@badeball/cypress-cucumber-preprocessor";
-import { adminApi, adminListAll, ENDPOINTS, ensureCategoriesExist, keepResponse } from "../../api";
+import {
+  adminApi,
+  adminListAll,
+  ENDPOINTS,
+  ensureCategoriesExist,
+  keepResponse,
+} from "../../api";
+
 import { ctx } from "../../context";
 import type { ApiResponse, Category, Page } from "../../types";
 
@@ -214,4 +221,49 @@ Then("both main category responses contain the expected categories", () => {
     .sort((a, b) => a - b);
 
   expect(remainingIds).to.deep.equal(expectedIds);
+});
+
+When("a main category is created with leading and trailing spaces", () => {
+  adminApi<Category>("POST", ENDPOINTS.categories, {
+    name: " TrimQA09 ",
+    parentId: null,
+  }).then((res) => {
+    keepResponse("trim category", res);
+
+    const data = (res.body as ApiResponse<Category>).data;
+
+    // Register the created category for automatic cleanup.
+    if (res.status === 201 && data) {
+      ctx.categoryIds.push(data.id);
+    }
+  });
+});
+
+Then("the category should be created successfully with the trimmed name", () => {
+  const response = ctx.responses["trim category"];
+  const data = (response.body as ApiResponse<Category>).data;
+
+  expect(response.status).to.eq(201);
+  expect(data).to.exist;
+  expect(data!.name).to.eq("TrimQA09");
+  expect(data!.parentId).to.be.null;
+});
+
+When("the Admin creates a category with a name shorter than three characters", () => {
+  adminApi<Category>("POST", ENDPOINTS.categories, {
+    name: "AB",
+    parentId: null,
+  }).then((res) => keepResponse("short category name", res));
+});
+
+Then("the category creation is rejected with a validation error", () => {
+  const response = ctx.responses["short category name"];
+  const body = response.body as ApiResponse<Category>;
+
+  expect(response.status).to.eq(400);
+  expect(body.success).to.eq(false);
+  expect(body.message).to.eq("Validation failed");
+  expect(body.errors?.name).to.eq(
+    "Category name must be between 3 and 10 characters",
+  );
 });
