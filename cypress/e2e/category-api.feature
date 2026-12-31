@@ -34,3 +34,11 @@ Feature: Category Management API
     And the category search results are empty
 
 
+  @M3 @TC-CAT-API-04
+  Scenario: TC-CAT-API-04 Categories are filtered by parent ID
+    Given the application is running
+    And an Admin token is obtained from the Admin login API
+    When the Admin sends a GET request to "/api/admin/categories?parentId=1"
+    Then the response status is 200
+    And the response field "success" is true
+    And all returned categories belong to parent ID 1

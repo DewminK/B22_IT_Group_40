@@ -59,3 +59,13 @@ Then("the category search results are empty", () => {
   expect(data.content, "category search results").to.be.an("array").that.is.empty;
   expect(data.totalElements, "totalElements").to.eq(0);
 });
+
+Then("all returned categories belong to parent ID {int}", (parentId: number) => {
+  const categories = categoryPage().content;
+
+  expect(categories, "filtered categories").not.to.be.empty;
+
+  categories.forEach((category) => {
+    expect(category.parentId).to.eq(parentId);
+  });
+});
