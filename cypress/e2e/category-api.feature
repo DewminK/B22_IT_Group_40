@@ -67,3 +67,13 @@ Feature: Category Management API
     And an Admin token is obtained from the Admin login API
     When the Admin retrieves category page 1 and page 2 with page size 1
     Then both category pages are returned successfully without duplicate records
+  
+  @M3 @TC-CAT-API-07
+  Scenario: TC-CAT-API-07 Requesting page zero returns a validation error
+    Given the application is running
+    And an Admin token is obtained from the Admin login API
+    When the Admin sends a GET request to "/api/admin/categories?page=0"
+    Then the response status is 400
+    And the response message is "Page must be 1 or greater"
+
+    
