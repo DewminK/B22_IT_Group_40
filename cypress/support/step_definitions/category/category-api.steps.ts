@@ -303,3 +303,43 @@ Then("the category creation is rejected because the parent is not a main categor
     "Parent category must be a main category",
   );
 });
+
+When("the Admin updates category ID 2 with the new details", () => {
+  adminApi<Category>("PUT", `${ENDPOINTS.categories}/2`, {
+    name: "Houseplant",
+    parentId: 1,
+  }).then((res) => {
+    keepResponse("category update", res);
+
+    // Restore the original category name after the update.
+    return adminApi<Category>("PUT", `${ENDPOINTS.categories}/2`, {
+      name: "PlantCare",
+      parentId: 1,
+    });
+  }).then((res) => {
+    keepResponse("category restore", res);
+  });
+});
+
+Then("the category update succeeds and the original details are restored", () => {
+  const updateResponse = ctx.responses["category update"];
+  const updateBody = updateResponse.body as ApiResponse<Category>;
+
+  const restoreResponse = ctx.responses["category restore"];
+  const restoreBody = restoreResponse.body as ApiResponse<Category>;
+
+  // Verify the update.
+  expect(updateResponse.status).to.eq(200);
+  expect(updateBody.success).to.eq(true);
+  expect(updateBody.message).to.eq("Category updated successfully");
+  expect(updateBody.data!.id).to.eq(2);
+  expect(updateBody.data!.name).to.eq("Houseplant");
+  expect(updateBody.data!.parentId).to.eq(1);
+  expect(updateBody.data!.parentName).to.eq("Indoor");
+
+  // Verify the original value was restored.
+  expect(restoreResponse.status).to.eq(200);
+  expect(restoreBody.success).to.eq(true);
+  expect(restoreBody.data!.name).to.eq("PlantCare");
+  expect(restoreBody.data!.parentId).to.eq(1);
+});

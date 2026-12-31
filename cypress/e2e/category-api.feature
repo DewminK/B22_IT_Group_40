@@ -106,3 +106,9 @@ Scenario: Verify that the API prevents creating a third-level category
   Given an Admin token is obtained from the Admin login API
   When the Admin creates a third-level category
   Then the category creation is rejected because the parent is not a main category
+
+@TC-CAT-API-13
+Scenario: Verify that the API updates an existing category successfully
+  Given an Admin token is obtained from the Admin login API
+  When the Admin updates category ID 2 with the new details
+  Then the category update succeeds and the original details are restored
