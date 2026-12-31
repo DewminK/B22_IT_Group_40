@@ -40,3 +40,16 @@ Then("the response has the pagination information for the default first page", (
   expect(data.first, "first").to.eq(true);
   expect(data.last, "last").to.eq(data.totalPages === 1);
 });
+Then("all returned categories match the search term {string}", (searchTerm: string) => {
+  const categories = categoryPage().content;
+
+  expect(categories, "matching categories").not.to.be.empty;
+
+  const names = categories.map((category) => category.name);
+
+  expect(names, "matching category names").to.include("Indoor");
+
+  names.forEach((name) => {
+    expect(name.toLowerCase()).to.include(searchTerm.toLowerCase());
+  });
+});

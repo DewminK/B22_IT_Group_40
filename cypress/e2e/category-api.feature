@@ -10,3 +10,16 @@ Feature: Category Management API
     And the response field "success" is true
     And the categories are in ascending ID order, starting from the lowest ID
     And the response has the pagination information for the default first page
+  @M3 @TC-CAT-API-02
+  Scenario Outline: TC-CAT-API-02 Category search is partial and case-insensitive
+    Given the application is running
+    And an Admin token is obtained from the Admin login API
+    When the Admin sends a GET request to "/api/admin/categories?search=<searchTerm>"
+    Then the response status is 200
+    And the response field "success" is true
+    And all returned categories match the search term "<searchTerm>"
+
+    Examples:
+      | searchTerm |
+      | ind        |
+      | IND        |
