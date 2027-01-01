@@ -28,3 +28,13 @@ Feature: Category Management UI
     And no category records are displayed
     And the empty-result message "No category found" is displayed
     And the category list summary is empty
+
+  @TC-CAT-UI-04
+  Scenario: Verify that the parent-category filter lists main categories and applies immediately
+    Given the Admin is logged in
+    When the Admin clicks "Categories" in the left navigation panel
+    Then the page "/admin/categories" is displayed
+    And the Parent category filter lists All and main categories only
+    And the Admin selects "Indoor" in the "Parent category" filter
+    And the "Parent category" filter shows "Indoor"
+    And all displayed categories have parent "Indoor"

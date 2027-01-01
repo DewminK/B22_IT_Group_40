@@ -1,5 +1,6 @@
 import { Then, When } from "@badeball/cypress-cucumber-preprocessor";
-import { waitForListReload, exactly } from "../../ui";
+import { collectAllPages, exactly } from "../../ui";
+
 Then(
   "the category table displays the columns ID, Name, Parent and Actions",
   () => {
@@ -64,5 +65,43 @@ Then("the empty-result message {string} is displayed", (message: string) => {
 Then("the category list summary is empty", () => {
   cy.get('[data-testid="list-summary"]').should(($summary) => {
     expect($summary.text().trim()).to.eq("");
+  });
+});
+
+Then("the Parent category filter lists All and main categories only", () => {
+  collectAllPages((row) => {
+    const cells = row.find("td");
+
+    return {
+      name: cells.eq(1).text().trim(),
+      parent: cells.eq(2).text().trim(),
+    };
+  }).then(({ rows }) => {
+    const mainCategories = rows
+      .filter((row) => row.parent === "—")
+      .map((row) => row.name)
+      .sort((a, b) => a.localeCompare(b));
+
+    cy.get('[data-testid="category-parent-filter"]')
+      .find("option")
+      .then(($options) => {
+        const options = Array.from($options).map(
+          (option) => option.textContent?.trim() ?? "",
+        );
+
+        expect(options).to.deep.equal(["All", ...mainCategories]);
+      });
+  });
+});
+
+Then("all displayed categories have parent {string}", (parent: string) => {
+  cy.get("tbody tr").should(($rows) => {
+    expect($rows.length).to.be.greaterThan(0);
+
+    $rows.each((_index, row) => {
+      const cells = row.querySelectorAll("td");
+
+      expect(cells[2]?.textContent?.trim()).to.eq(parent);
+    });
   });
 });
