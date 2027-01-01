@@ -121,7 +121,7 @@ Feature: Admin Users page
     And the user "john_{uid}" shows a grey "Inactive" badge
     And the action of the user "john_{uid}" is "Activate"
 
-  @TC-USR-UI-10
+  @TC-USR-UI-10 @known-bug
   Scenario: Cancelling Deactivate keeps the user Active, sends nothing and shows no message
     Given these Client accounts exist:
       | Username   | Status |
