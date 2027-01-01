@@ -1,5 +1,3 @@
-# QA Training App + MySQL. Started and destroyed for each Jenkins build.
-# The JAR, application.yml and db.env live in /opt/qa-app on EC2, not in GitHub.
 name: qa-sut
 
 services:
