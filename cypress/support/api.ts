@@ -70,7 +70,6 @@ export function flattenNumbers(source: object, prefix = ""): Record<string, numb
 }
 
 // Test data
-
 function createCategory(name: string, parentId: number | null): Cypress.Chainable<number> {
   return adminApi<Category>("POST", ENDPOINTS.categories, { name, parentId }).then((res) => {
     expect(res.status, `create category "${name}": ${res.body.message}`).to.eq(201);
