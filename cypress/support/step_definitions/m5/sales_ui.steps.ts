@@ -7,7 +7,7 @@ import { DataTable, Given, Then, When } from "@badeball/cypress-cucumber-preproc
 import { adminApi, adminSale, ENDPOINTS, testPlant } from "../../api";
 import { ctx, fillTokens, toNumber } from "../../context";
 import { loginClientUI, m5, namedSale, sriLankaDate } from "../../sales";
-import { exactly, readSummary, waitForListReload } from "../../ui";
+import { exactly, parseSummary, readSummary, SUMMARY_PATTERN, waitForListReload } from "../../ui";
 
 const RED = "rgb(220, 53, 69)";
 /** Sri Lanka 24-hour date format: e.g. "24 Nov 2026, 11:14" (no timezone suffix). */
@@ -27,6 +27,15 @@ interface SalesRowSnapshot {
 
 function pageReady(): void {
   cy.get("body").should("not.have.class", "d-none");
+}
+
+/** Waits for the Sales list to finish loading (handles both non-empty and 0-sales fresh DB states). */
+function readSalesTotalOrZero(): Cypress.Chainable<number> {
+  cy.get("tbody tr").should("have.length.greaterThan", 0).and("not.contain.text", "Loading");
+  return cy.get('[data-testid="list-summary"]').invoke("text").then((text) => {
+    const trimmed = String(text).trim();
+    return SUMMARY_PATTERN.test(trimmed) ? parseSummary(trimmed).total : 0;
+  });
 }
 
 function readSalesRows(): Cypress.Chainable<SalesRowSnapshot[]> {
@@ -114,7 +123,7 @@ Given("12 test sales exist across {string} and {string}", (plantA: string, plant
 Given("the Admin opens the Sales page", () => {
   cy.visit("/admin/sales");
   pageReady();
-  readSummary();
+  readSalesTotalOrZero();
 });
 
 Given("the Admin opens the Sell Plant page", () => {
@@ -545,8 +554,8 @@ Then("visiting {string} displayed the last Sales page", (_path: string) => {
 // ---------------------------------------------------------------- TC-SALES-UI-05 & 06
 
 When("the Admin clicks the {string} button", (label: string) => {
-  readSummary().then((summary) => {
-    m5.notes.salesCountBeforeSell = summary.total;
+  readSalesTotalOrZero().then((total) => {
+    m5.notes.salesCountBeforeSell = total;
   });
   cy.contains("a, button", label).click();
   pageReady();
@@ -591,8 +600,8 @@ When("the Admin clicks Cancel on the Sell Plant page", () => {
   cy.location("pathname").then((pathname) => {
     m5.notes.pathAfterCancel = pathname;
   });
-  readSummary().then((summary) => {
-    m5.notes.salesCountAfterCancel = summary.total;
+  readSalesTotalOrZero().then((total) => {
+    m5.notes.salesCountAfterCancel = total;
   });
 });
 
