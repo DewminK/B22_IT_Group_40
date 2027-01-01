@@ -2,12 +2,13 @@ import { Given, Then, When } from "@badeball/cypress-cucumber-preprocessor";
 import {
   adminApi,
   adminListAll,
+  createCategory,
   ENDPOINTS,
   ensureCategoriesExist,
   keepResponse,
 } from "../../api";
 
-import { ctx } from "../../context";
+import { ctx, fillTokens } from "../../context";
 import type { ApiResponse, Category, Page } from "../../types";
 
 /** The page of categories in the last API response. */
@@ -17,9 +18,37 @@ function categoryPage(): Page<Category> {
   return body.data;
 }
 
-/** Compare two category names alphabetically. */
-function compareText(a: string, b: string): number {
+/** Compare two category names alphabetically, ignoring case as the database does. */
+function compareText(first: string, second: string): number {
+  const a = first.toLowerCase();
+  const b = second.toLowerCase();
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** The ID of the category with exactly this name. */
+function idOf(name: string): Cypress.Chainable<number> {
+  return adminListAll<Category>(ENDPOINTS.categories).then((all) => {
+    const found = all.find((category) => category.name === name);
+    if (!found) throw new Error(`No category named "${name}"`);
+    return cy.wrap(found.id, { log: false });
+  });
+}
+
+/** IDs of the main and sub-category made by "a disposable main category with a sub-category exists". */
+let testIds = { main: 0, sub: 0 };
+
+function withTestIds(action: () => void): void {
+  idOf(fillTokens("M{uid}")).then((main) => {
+    idOf(fillTokens("S{uid}")).then((sub) => {
+      testIds = { main, sub };
+      action();
+    });
+  });
+}
+
+/** Remembers a category that should not have been created, so it is still cleaned up. */
+function track(status: number, body: ApiResponse<Category>): void {
+  if (status === 201 && body.data) ctx.categoryIds.push(body.data.id);
 }
 
 Given("at least two categories exist", () => {
@@ -72,6 +101,19 @@ Then("the category search results are empty", () => {
 
   expect(data.content, "category search results").to.be.an("array").that.is.empty;
   expect(data.totalElements, "totalElements").to.eq(0);
+});
+
+When("the Admin requests the categories under {string}", (name: string) => {
+  cy.then(() => {
+    adminApi<Page<Category>>("GET", `${ENDPOINTS.categories}?parentId=${ctx.list.indoorId}`)
+      .then((res) => keepResponse(`categories under ${name}`, res));
+  });
+});
+
+Then("all returned categories belong to {string}", (name: string) => {
+  const categories = categoryPage().content;
+  expect(categories, "filtered categories").not.to.be.empty;
+  categories.forEach((category) => expect(category.parentName).to.eq(name));
 });
 
 Then("all returned categories belong to parent ID {int}", (parentId: number) => {
@@ -169,58 +211,29 @@ Then("both category pages are returned successfully without duplicate records", 
     .not.to.eq(firstCategoryId);
 });
 
-When("the Admin requests main categories excluding category IDs 2 and 1", () => {
-  adminApi<Category[]>(
-    "GET",
-    `${ENDPOINTS.categories}/main?excludeId=2`,
-  )
-    .then((res) => {
-      keepResponse("main categories excluding ID 2", res);
-    })
-    .then(() =>
-      adminApi<Category[]>(
-        "GET",
-        `${ENDPOINTS.categories}/main?excludeId=1`,
-      ),
-    )
-    .then((res) => {
-      keepResponse("main categories excluding ID 1", res);
-    });
+When("the Admin requests main categories excluding the test sub-category and main category", () => {
+  withTestIds(() => {
+    adminApi<Category[]>("GET", `${ENDPOINTS.categories}/main?excludeId=${testIds.sub}`)
+      .then((res) => keepResponse("main excluding sub", res));
+    adminApi<Category[]>("GET", `${ENDPOINTS.categories}/main?excludeId=${testIds.main}`)
+      .then((res) => keepResponse("main excluding main", res));
+  });
 });
 
 Then("both main category responses contain the expected categories", () => {
-  const responseExclude2 = ctx.responses["main categories excluding ID 2"];
-  const responseExclude1 = ctx.responses["main categories excluding ID 1"];
+  const ids = (key: string): number[] => {
+    const response = ctx.responses[key];
+    expect(response.status, key).to.eq(200);
+    return (response.body as ApiResponse<Category[]>).data!.map((category) => category.id).sort((a, b) => a - b);
+  };
+  const withoutSub = ids("main excluding sub");
+  const withoutMain = ids("main excluding main");
 
-  expect(responseExclude2.status).to.eq(200);
-  expect(responseExclude1.status).to.eq(200);
-
-  const categoriesExclude2 = (
-    responseExclude2.body as ApiResponse<Category[]>
-  ).data!;
-
-  const categoriesExclude1 = (
-    responseExclude1.body as ApiResponse<Category[]>
-  ).data!;
-
-  // Excluding subcategory ID 2 should not remove main category ID 1.
-  expect(categoriesExclude2.map((category) => category.id)).to.include(1);
-  expect(categoriesExclude2.some((category) => category.id === 2)).to.be.false;
-
-  // Excluding main category ID 1 should remove it from the main category list.
-  expect(categoriesExclude1.some((category) => category.id === 1)).to.be.false;
-
-  // All remaining main categories should be present in both responses.
-  const remainingIds = categoriesExclude2
-  .map((category) => category.id)
-  .filter((id) => id !== 1)
-  .sort((a, b) => a - b);
-
-  const expectedIds = categoriesExclude1
-    .map((category) => category.id)
-    .sort((a, b) => a - b);
-
-  expect(remainingIds).to.deep.equal(expectedIds);
+  // Excluding a sub-category removes no main category.
+  expect(withoutSub).to.include(testIds.main);
+  expect(withoutSub).not.to.include(testIds.sub);
+  // Excluding a main category removes only that one.
+  expect(withoutMain).to.deep.eq(withoutSub.filter((id) => id !== testIds.main));
 });
 
 When("a main category is created with leading and trailing spaces", () => {
@@ -272,7 +285,10 @@ When('the Admin creates a duplicate main category named "indoor"', () => {
   adminApi<Category>("POST", ENDPOINTS.categories, {
     name: "indoor",
     parentId: null,
-  }).then((res) => keepResponse("duplicate category", res));
+  }).then((res) => {
+    track(res.status, res.body);
+    keepResponse("duplicate category", res);
+  });
 });
 
 Then("the category creation is rejected because the name already exists", () => {
@@ -286,10 +302,13 @@ Then("the category creation is rejected because the name already exists", () => 
 });
 
 When("the Admin creates a third-level category", () => {
-  adminApi<Category>("POST", ENDPOINTS.categories, {
-    name: "GrandKid",
-    parentId: 2,
-  }).then((res) => keepResponse("third-level category", res));
+  withTestIds(() => {
+    adminApi<Category>("POST", ENDPOINTS.categories, { name: "GrandKid", parentId: testIds.sub })
+      .then((res) => {
+        track(res.status, res.body);
+        keepResponse("third-level category", res);
+      });
+  });
 });
 
 Then("the category creation is rejected because the parent is not a main category", () => {
@@ -304,50 +323,36 @@ Then("the category creation is rejected because the parent is not a main categor
   );
 });
 
-When("the Admin updates category ID 2 with the new details", () => {
-  adminApi<Category>("PUT", `${ENDPOINTS.categories}/2`, {
-    name: "Houseplant",
-    parentId: 1,
-  }).then((res) => {
-    keepResponse("category update", res);
-
-    // Restore the original category name after the update.
-    return adminApi<Category>("PUT", `${ENDPOINTS.categories}/2`, {
-      name: "PlantCare",
-      parentId: 1,
-    });
-  }).then((res) => {
-    keepResponse("category restore", res);
+When("the Admin updates the test sub-category with new details", () => {
+  withTestIds(() => {
+    adminApi<Category>("PUT", `${ENDPOINTS.categories}/${testIds.sub}`, {
+      name: fillTokens("H{uid}"),
+      parentId: testIds.main,
+    }).then((res) => keepResponse("category update", res));
   });
 });
 
-Then("the category update succeeds and the original details are restored", () => {
-  const updateResponse = ctx.responses["category update"];
-  const updateBody = updateResponse.body as ApiResponse<Category>;
+Then("the category update succeeds with the new details", () => {
+  const response = ctx.responses["category update"];
+  const body = response.body as ApiResponse<Category>;
 
-  const restoreResponse = ctx.responses["category restore"];
-  const restoreBody = restoreResponse.body as ApiResponse<Category>;
-
-  // Verify the update.
-  expect(updateResponse.status).to.eq(200);
-  expect(updateBody.success).to.eq(true);
-  expect(updateBody.message).to.eq("Category updated successfully");
-  expect(updateBody.data!.id).to.eq(2);
-  expect(updateBody.data!.name).to.eq("Houseplant");
-  expect(updateBody.data!.parentId).to.eq(1);
-  expect(updateBody.data!.parentName).to.eq("Indoor");
-
-  // Verify the original value was restored.
-  expect(restoreResponse.status).to.eq(200);
-  expect(restoreBody.success).to.eq(true);
-  expect(restoreBody.data!.name).to.eq("PlantCare");
-  expect(restoreBody.data!.parentId).to.eq(1);
+  expect(response.status).to.eq(200);
+  expect(body.success).to.eq(true);
+  expect(body.message).to.eq("Category updated successfully");
+  expect(body.data!.id).to.eq(testIds.sub);
+  expect(body.data!.name).to.eq(fillTokens("H{uid}"));
+  expect(body.data!.parentId).to.eq(testIds.main);
+  expect(body.data!.parentName).to.eq(fillTokens("M{uid}"));
 });
 
-When("the Admin attempts to delete main category ID 1", () => {
-  adminApi<Category>("DELETE", `${ENDPOINTS.categories}/1`).then((res) =>
-    keepResponse("delete category with subcategories", res),
-  );
+When("the Admin attempts to delete a main category with two sub-categories", () => {
+  withTestIds(() => {
+    createCategory(fillTokens("T{uid}"), testIds.main);
+    cy.then(() => {
+      adminApi<Category>("DELETE", `${ENDPOINTS.categories}/${testIds.main}`)
+        .then((res) => keepResponse("delete category with subcategories", res));
+    });
+  });
 });
 
 Then("the category deletion is rejected because it has subcategories", () => {
@@ -356,7 +361,5 @@ Then("the category deletion is rejected because it has subcategories", () => {
 
   expect(response.status).to.eq(409);
   expect(body.success).to.eq(false);
-  expect(body.message).to.eq(
-    "Category cannot be deleted because it has 3 sub-categories.",
-  );
+  expect(body.message).to.eq("Category cannot be deleted because it has 2 sub-categories.");
 });
