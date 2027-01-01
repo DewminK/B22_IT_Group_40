@@ -94,7 +94,7 @@ Feature: Admin Dashboard page
       | Total    |
       | Active   |
       | Inactive |
-    And the Admin clicks the "View users" link in the "Client Users" card
+    And the Admin clicks "Users" in the left navigation panel
     And the Admin reads the usernames on all pages
     And the Admin notes the "Status" filter
     And the Admin reads the total from the summary line as "users"
@@ -116,28 +116,29 @@ Feature: Admin Dashboard page
     And the list counts of "active users" and "inactive users" add up to the list count of "users"
 
 
-  @TC-DASH-UI-05 
-  Scenario Outline: The Admin layout shows the green top bar and the left panel, and highlights "<Menu item>"
+  @TC-DASH-UI-05
+  Scenario: The Admin layout shows the green top bar and the left panel, and highlights the open page
     Given the Admin opens the Dashboard
-    When the Admin clicks "<Menu item>" in the left navigation panel
-    Then the page "<Path>" is displayed
-    And the browser tab title is "<Tab title>"
-    And the top bar is green and shows the logo, "QA Training App · Admin", the username "admin" and a Logout button
+    When the Admin opens these pages from the left navigation panel:
+      | Categories |
+      | Plants     |
+      | Sales      |
+      | Users      |
+      | Dashboard  |
+    Then each page opened with its own path, tab title and highlighted menu item:
+      | Menu item  | Path              | Tab title                           |
+      | Categories | /admin/categories | Categories \| QA Training App Admin |
+      | Plants     | /admin/plants     | Plants \| QA Training App Admin     |
+      | Sales      | /admin/sales      | Sales \| QA Training App Admin      |
+      | Users      | /admin/users      | Users \| QA Training App Admin      |
+      | Dashboard  | /admin/dashboard  | Dashboard \| QA Training App Admin  |
     And the left navigation panel lists these items, each with an icon:
       | Dashboard  |
       | Categories |
       | Plants     |
       | Sales      |
       | Users      |
-    And only "<Menu item>" is highlighted in the left navigation panel
-
-    Examples:
-      | Menu item  | Path              | Tab title                          |
-      | Dashboard  | /admin/dashboard  | Dashboard \| QA Training App Admin  |
-      | Categories | /admin/categories | Categories \| QA Training App Admin |
-      | Plants     | /admin/plants     | Plants \| QA Training App Admin     |
-      | Sales      | /admin/sales      | Sales \| QA Training App Admin      |
-      | Users      | /admin/users      | Users \| QA Training App Admin      |
+    And the top bar is green and shows the logo, "QA Training App · Admin", the username "admin" and a Logout button
 
   @TC-DASH-UI-06
   Scenario Outline: The "<Link>" link in the "<Card>" card opens <Path>
