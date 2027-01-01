@@ -72,3 +72,28 @@ export function escapeRegExp(text: string): string {
 export function exactly(text: string): RegExp {
   return new RegExp(`^\\s*${escapeRegExp(text)}\\s*$`);
 }
+
+/**
+ * Clicks a category's Delete button and waits until the confirmation dialog has finished opening.
+ * Bootstrap ignores a close request while the dialog is still opening, so clicking a dialog
+ * button too early leaves it open.
+ */
+export function openDeleteDialog(name: string): void {
+  let opened = false;
+  cy.document().then((doc) => {
+    doc.addEventListener("shown.bs.modal", () => { opened = true; }, { once: true });
+  });
+  cy.get(`button[aria-label="Delete ${name}"]`).should("be.visible").click();
+  cy.wrap(null).should(() => {
+    expect(opened, "delete dialog finished opening").to.eq(true);
+  });
+}
+
+/** Types a name in the category search box and waits for the new rows. */
+export function searchCategory(name: string): void {
+  readSummary(); // the list has finished its first load
+  cy.get("tbody tr", { log: false }).invoke("attr", "data-stale", "true");
+  cy.get('[data-testid="category-search"]').clear().type(`${name}{enter}`);
+  cy.get("tbody tr[data-stale]", { log: false }).should("not.exist");
+  cy.contains("tbody td.category-name", exactly(name)).should("be.visible");
+}

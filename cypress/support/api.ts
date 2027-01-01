@@ -80,7 +80,7 @@ export function flattenNumbers(source: object, prefix = ""): Record<string, numb
 
 // ---------------------------------------------------------------- test data
 
-function createCategory(name: string, parentId: number | null): Cypress.Chainable<number> {
+export function createCategory(name: string, parentId: number | null): Cypress.Chainable<number> {
   return adminApi<Category>("POST", ENDPOINTS.categories, { name, parentId }).then((res) => {
     expect(res.status, `create category "${name}": ${res.body.message}`).to.eq(201);
     const id = res.body.data!.id;
@@ -205,4 +205,76 @@ export function cleanupTestData(): void {
   remove(ENDPOINTS.sales, ctx.saleIds);
   remove(ENDPOINTS.plants, ctx.plantIds);
   remove(ENDPOINTS.categories, ctx.categoryIds);
+}
+
+export function prepareSingleRecordLastPage(): Cypress.Chainable<{
+  targetId: number;
+  targetName: string;
+  lastPage: number;
+  total: number;
+}> {
+  return adminListAll<Category>(ENDPOINTS.categories).then((existing) => {
+    const additional = (10 - (existing.length % 10)) % 10 + 1;
+    const fillerCount = additional - 1;
+    const suffix = ctx.uid;
+
+    const createFillers = (index: number): Cypress.Chainable<undefined> => { 
+       if (index >= fillerCount) {
+        return cy.wrap(undefined, { log: false });
+      }
+
+      return createCategory(`F${suffix}${index.toString(36)}`, null)
+        .then(() => createFillers(index + 1));
+    };
+
+    const targetName = `Z${suffix}`;
+
+    return createFillers(0)
+      .then(() => createCategory(targetName, null))
+      .then((targetId) => {
+        const total = existing.length + additional;
+
+        return {
+          targetId,
+          targetName,
+          lastPage: Math.ceil(total / 10),
+          total,
+        };
+      });
+  });
+}
+
+/**
+ * Makes the category list tests work on any database, including an empty one:
+ * a main category "Indoor", a sub-category of it with "t" in its name, and more than one page.
+ * Only missing records are created, and the After hook deletes only those.
+ */
+export function ensureCategoryListData(): void {
+  adminListAll<Category>(ENDPOINTS.categories).then((all) => {
+    const indoor = all.find((c) => c.parentId === null && c.name.toLowerCase() === "indoor");
+    const hasSub = !!indoor && all.some((c) => c.parentId === indoor.id && c.name.toLowerCase().includes("t"));
+    let count = all.length;
+
+    const indoorId = indoor
+      ? cy.wrap(indoor.id, { log: false })
+      : createCategory("Indoor", null).then((id) => {
+          count++;
+          return cy.wrap(id, { log: false });
+        });
+
+    indoorId.then((id) => {
+      ctx.list.indoorId = id;
+      if (!hasSub) {
+        createCategory(`t${ctx.uid}`, id);
+        count++;
+      }
+      cy.then(() => {
+        for (let i = 0; count + i < 11; i++) createCategory(`D${ctx.uid}${i.toString(36)}`, null);
+      });
+    });
+  });
+}
+
+export function markTestCategoryDeleted(id: number): void {
+  ctx.categoryIds = ctx.categoryIds.filter((categoryId) => categoryId !== id);
 }
