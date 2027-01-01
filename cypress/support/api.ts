@@ -27,32 +27,24 @@ function send<T>(method: Method, url: string, body?: unknown, token?: string): C
   });
 }
 
-/**
- * Keeps a response as the last response (ctx.res) and under a name (ctx.responses[name]), so a
- * scenario can send several requests in its When steps and check each one in its Then steps.
- */
 export function keepResponse<T>(name: string, res: ApiResult<T>): ApiResult<T> {
   ctx.res = res;
   ctx.responses[name] = res;
   return res;
 }
 
-/** A request without an Authorization header. */
 export function publicApi<T = any>(method: Method, url: string, body?: unknown): Cypress.Chainable<ApiResult<T>> {
   return send<T>(method, url, body);
 }
 
-/** A request with the Admin token (Authorization: Bearer <admin token>). */
 export function adminApi<T = any>(method: Method, url: string, body?: unknown): Cypress.Chainable<ApiResult<T>> {
   return cy.adminToken().then((token) => send<T>(method, url, body, token));
 }
 
-/** A request with the Client token of the default Client account. */
 export function clientApi<T = any>(method: Method, url: string, body?: unknown): Cypress.Chainable<ApiResult<T>> {
   return cy.clientToken().then((token) => send<T>(method, url, body, token));
 }
 
-/** Reads every page of an Admin list API (100 rows per page) and yields all the rows. */
 export function adminListAll<T>(path: string, query: Record<string, string> = {}): Cypress.Chainable<T[]> {
   const rows: T[] = [];
   const loadPage = (page: number): Cypress.Chainable<T[]> => {
@@ -67,7 +59,6 @@ export function adminListAll<T>(path: string, query: Record<string, string> = {}
   return loadPage(1);
 }
 
-/** { categories: { mainCategories: 2 } } -> { "categories.mainCategories": 2 } */
 export function flattenNumbers(source: object, prefix = ""): Record<string, number> {
   const result: Record<string, number> = {};
   Object.entries(source).forEach(([key, value]) => {
@@ -89,10 +80,6 @@ export function createCategory(name: string, parentId: number | null): Cypress.C
   });
 }
 
-/**
- * A main category "M<uid>" with a sub-category "S<uid>" for this scenario's plants, created once.
- * The check runs inside the command chain, so several plants queued in one step share it.
- */
 export function testSubCategory(): Cypress.Chainable<number> {
   return cy.wrap(null, { log: false }).then(() => {
     if (ctx.subCategoryId) return cy.wrap(ctx.subCategoryId, { log: false });
@@ -105,7 +92,6 @@ export function testSubCategory(): Cypress.Chainable<number> {
   });
 }
 
-/** Creates the plant "<shortName> <uid>" in this scenario's sub-category. */
 export function createPlant(shortName: string, price: string, quantity: number): Cypress.Chainable<TestPlant> {
   return testSubCategory().then((categoryId) =>
     adminApi<Plant>("POST", ENDPOINTS.plants, { name: `${shortName} ${ctx.uid}`, categoryId, price, quantity }).then(
@@ -120,7 +106,6 @@ export function createPlant(shortName: string, price: string, quantity: number):
   );
 }
 
-/** A plant created earlier in this scenario, by its short name. */
 export function testPlant(shortName: string): TestPlant {
   const plant = ctx.plants[shortName];
   if (!plant) throw new Error(`No test plant "${shortName}" was created in this scenario`);
@@ -134,7 +119,6 @@ function rememberSale(shortName: string, res: ApiResult<Sale>): void {
   }
 }
 
-/** POST /api/admin/sales for a test plant. */
 export function adminSale(shortName: string, quantity: number): Cypress.Chainable<ApiResult<Sale>> {
   return cy
     .wrap(null, { log: false })
@@ -145,7 +129,6 @@ export function adminSale(shortName: string, quantity: number): Cypress.Chainabl
     });
 }
 
-/** POST /api/client/purchases for a test plant, as the default Client. */
 export function clientPurchase(shortName: string, quantity: number): Cypress.Chainable<ApiResult<Sale>> {
   return cy
     .wrap(null, { log: false })
@@ -156,7 +139,6 @@ export function clientPurchase(shortName: string, quantity: number): Cypress.Cha
     });
 }
 
-/** DELETE /api/admin/sales/{id} for the sale of a test plant. */
 export function deleteSale(shortName: string): Cypress.Chainable<ApiResult> {
   const id = ctx.sales[shortName];
   if (!id) throw new Error(`No sale of "${shortName}" was created in this scenario`);
@@ -166,7 +148,6 @@ export function deleteSale(shortName: string): Cypress.Chainable<ApiResult> {
   });
 }
 
-/** Creates a main and a sub-category only when the app has no sub-category at all. */
 export function ensureCategoriesExist(): void {
   adminApi<Category[]>("GET", `${ENDPOINTS.categories}/sub`).then((res) => {
     expect(res.status, "GET sub-categories").to.eq(200);
@@ -174,7 +155,6 @@ export function ensureCategoriesExist(): void {
   });
 }
 
-/** Registers a Client (and deactivates it for INACTIVE) only when no Client has that status yet. */
 export function ensureClientWithStatus(status: "ACTIVE" | "INACTIVE"): void {
   adminApi<Page<User>>("GET", `${ENDPOINTS.users}?status=${status}&size=1`).then((res) => {
     expect(res.status, `GET users with status ${status}`).to.eq(200);
