@@ -1,12 +1,3 @@
-/**
- * Member 2: Admin Dashboard page (TC-DASH-UI-01..08).
- * Uses the test data steps of dashboard_api.steps.ts and the list helpers of support/ui.ts.
- *
- * Every scenario has one Given, one When and one Then. When steps that open or change a page
- * therefore note what they see (in ctx), and the Then steps check those notes together with the
- * page that is open at the end. Waiting for the right page or for loaded data happens in the When
- * steps (synchronisation); the expected results are checked only in the Then steps.
- */
 import { DataTable, Given, Then, When } from "@badeball/cypress-cucumber-preprocessor";
 import { adminSale, clientPurchase, createPlant, testPlant } from "../../api";
 import { cents, ctx, type Layout, toNumber } from "../../context";
@@ -15,11 +6,8 @@ import type { Summary } from "../../types";
 
 const SUMMARY_API = "**/api/admin/dashboard/summary";
 const MENU_BUTTON = 'button[aria-controls="admin-sidebar"]';
-/** A count ("1,234") or an amount ("1,285.50"). */
-const NUMBER = /^\d{1,3}(,\d{3})*(\.\d{2})?$/;
-/** Shown in every Dashboard value until the summary has loaded. */
+const NUMBER = /^\d{1,3}(,\d{3})*(\.\d{2})?$/; //To match numbers with thousands separators and two decimal places
 const LOADING = "…";
-/** Bootstrap's bg-success green (#198754). */
 const GREEN = "rgb(25, 135, 84)";
 
 const CARDS: Record<string, string> = {
@@ -29,7 +17,6 @@ const CARDS: Record<string, string> = {
   "Client Users": "#card-users",
 };
 
-/** Each Dashboard value and the summary field it shows, in the order they appear on the page. */
 const VALUES: { testId: string; value: (summary: Summary) => number }[] = [
   { testId: "dashboard-main-categories", value: (s) => s.categories.mainCategories },
   { testId: "dashboard-sub-categories", value: (s) => s.categories.subCategories },
@@ -98,7 +85,6 @@ When("the Admin reads the {string} card values:", (cardName: string, table: Data
     .raw()
     .flat()
     .forEach((label) => {
-      // Wait until the value has loaded, then note it. The Then steps check that it is a number.
       cardValue(cardName, label)
         .should("be.visible")
         .invoke("text")
