@@ -105,3 +105,72 @@ Then("all displayed categories have parent {string}", (parent: string) => {
     });
   });
 });
+
+Then(
+  "categories are sorted by {string} in {string} order with ID tie-breaking",
+  (column: string, direction: string) => {
+    if (!["ID", "Name", "Parent"].includes(column)) {
+      throw new Error(`Unsupported sorting column: ${column}`);
+    }
+
+    if (!["ascending", "descending"].includes(direction)) {
+      throw new Error(`Unsupported sorting direction: ${direction}`);
+    }
+
+    cy.get("tbody tr").should(($rows) => {
+      const rows = $rows.toArray().map((row) => {
+        const cells = row.querySelectorAll("td");
+
+        return {
+          id: Number(cells[0]?.textContent?.trim()),
+          name: cells[1]?.textContent?.trim() ?? "",
+          parent: cells[2]?.textContent?.trim() === "—"
+            ? ""
+            : cells[2]?.textContent?.trim() ?? "",
+        };
+      });
+
+      expect(rows.length).to.be.greaterThan(1);
+
+      for (let i = 1; i < rows.length; i++) {
+        const previous = rows[i - 1];
+        const current = rows[i];
+
+        let comparison = 0;
+
+        if (column === "ID") {
+          comparison = previous.id - current.id;
+        } else if (column === "Name") {
+          comparison = previous.name.localeCompare(current.name);
+        } else {
+          comparison = previous.parent.localeCompare(current.parent);
+        }
+
+        if (direction === "descending") {
+          comparison *= -1;
+        }
+
+        expect(
+          comparison,
+          `${column} ${direction} ordering at rows ${i} and ${i + 1}`,
+        ).to.be.at.most(0);
+
+        if (comparison === 0) {
+          expect(
+            previous.id,
+            "Equal sort values should be ordered by ID",
+          ).to.be.at.most(current.id);
+        }
+      }
+    });
+  },
+);
+
+Then("a downward arrow is shown on the {string} column header", (column: string) => {
+  cy.contains("th[data-sort] .sort-label", exactly(column))
+    .closest("th")
+    .should("have.attr", "aria-sort", "descending")
+    .find(".sort-icon")
+    .should("have.class", "bi-arrow-down")
+    .and("be.visible");
+});
