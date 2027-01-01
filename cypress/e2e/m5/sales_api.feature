@@ -174,7 +174,7 @@ Feature: Admin Sales Management API
     And the "second delete" response message is "Sale not found"
 
   @TC-SALES-API-12
-  Scenario: The sales list filters by Sri Lanka calendar days with both dates included
+  Scenario: The sales list filters by Sri Lanka calendar days with both dates included, including leap days
     Given an Admin token is obtained from the Admin login API
     And a Client token is obtained from the Client login API
     And these test plants exist in a sub-category:
@@ -184,7 +184,9 @@ Feature: Admin Sales Management API
     And the default Client has purchased sale "S2" of 3 "Cactus Mini SM"
     When the Admin filters the sales API for today in Sri Lanka time as "today SL"
     And the Admin filters the sales API for yesterday in Sri Lanka time as "yesterday SL"
+    And the Admin searches the sales API as "leap day SL" with query "soldFrom=2024-02-29&soldTo=2024-02-29"
     Then the "today SL" response status is 200
     And the "today SL" sales list contains sale "S2" and sale "S1" with UTC soldDate timestamps
     And the "yesterday SL" response status is 200
     And the "yesterday SL" sales list does not contain sale "S1" or sale "S2"
+    And the "leap day SL" response status is 200

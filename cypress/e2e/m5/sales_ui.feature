@@ -69,10 +69,12 @@ Feature: Admin Sales Management UI
     And the Admin filters Sales by a future date "2099-01-01" to "2099-01-01" as "empty date filter"
     And the Admin filters Sales by today in Sri Lanka time as "before invalid range"
     And the Admin filters Sales by an invalid date range where From is after To as "invalid range"
+    And the Admin filters Sales by leap day "2024-02-29" to "2024-02-29" as "leap day filter"
     Then the "today filter" Sales rows include sale "S1"
     And the "empty date filter" Sales state showed "No sales found"
     And the "invalid range" Sales validation message is "\"Sold to\" must be on or after \"Sold from\""
     And the "invalid range" Sales rows still match the "before invalid range" Sales rows
+    And the "leap day filter" Sales state showed no server error
 
   @TC-SALES-UI-04
   Scenario: The Sales list can be sorted by Plant, Quantity, Total price and Sold date, not Customer, and is paginated 10 per page
@@ -177,7 +179,7 @@ Feature: Admin Sales Management UI
     Then the delete confirmation dialog showed the sale details for "Cactus Mini SM {uid}" with Cancel and Delete buttons
     And cancelling Delete kept sale "Sale D" in the Sales list
     And confirming Delete showed "Sale deleted successfully" and removed sale "Sale D"
-    And the stock of "Cactus Mini SM" on "/admin/plants" is 82
+    And the stock of "Cactus Mini SM" on "/admin/plants" increased by 1 after deletion
     And sale "Sale D" is not listed on My Purchases
 
   @TC-SALES-UI-10

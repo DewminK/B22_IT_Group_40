@@ -417,6 +417,29 @@ Then("the {string} Sales rows still match the {string} Sales rows", (afterKey: s
   expect(m5.notes[afterKey].rows, "rows unchanged after invalid date range").to.deep.eq(m5.notes[beforeKey]);
 });
 
+When(
+  "the Admin filters Sales by leap day {string} to {string} as {string}",
+  (fromDate: string, toDate: string, key: string) => {
+    cy.intercept("GET", "**/api/admin/sales*").as("leapDaySalesReq");
+    filterByLabel("Sold from").clear();
+    filterByLabel("Sold from").type(fromDate);
+    filterByLabel("Sold to").clear();
+    filterByLabel("Sold to").type(toDate);
+    cy.contains("button", /^\s*Search\s*$/i).click();
+    cy.wait("@leapDaySalesReq").then(({ response }) => {
+      cy.get("body").then(($body) => {
+        const alertText = $body.find('[data-testid="page-alert"] .alert-danger, .alert-danger').text().trim();
+        m5.notes[key] = { status: response?.statusCode, alertText };
+      });
+    });
+  },
+);
+
+Then("the {string} Sales state showed no server error", (key: string) => {
+  expect(m5.notes[key].status, "leap day Sales API status (BUG-SALES-API-001)").to.eq(200);
+  expect(m5.notes[key].alertText, "no server error alert on /admin/sales (BUG-SALES-API-001)").to.eq("");
+});
+
 // ---------------------------------------------------------------- TC-SALES-UI-04
 
 When("the Admin notes the Sales pagination on page 1", () => {
@@ -872,7 +895,12 @@ When("the Admin clicks Delete on sale {string}, inspects the dialog and cancels"
 
 When("the Admin clicks Delete on sale {string} again and confirms", (alias: string) => {
   const sale = namedSale(alias);
+  const plantId = testPlant("Cactus Mini SM").id;
+  adminApi("GET", `${ENDPOINTS.plants}/${plantId}`).then((res) => {
+    m5.notes.stockBeforeDelete = res.body.data.quantity;
+  });
   cy.intercept("DELETE", "**/api/admin/sales/*").as("deleteSaleReq");
+  cy.intercept("GET", "**/api/admin/sales*").as("reloadSalesAfterDelete");
   cy.contains("tbody tr", sale.plantName).contains("button", /^\s*Delete\s*$/i).click();
   cy.get("#confirm-dialog.modal.show, .modal.show")
     .should("be.visible")
@@ -882,6 +910,7 @@ When("the Admin clicks Delete on sale {string} again and confirms", (alias: stri
     .contains("button", /^\s*Delete\s*$/i)
     .click();
   cy.wait("@deleteSaleReq");
+  cy.wait("@reloadSalesAfterDelete");
   cy.get("#confirm-dialog, .modal").should("not.have.class", "show").and("not.be.visible");
   ctx.saleIds = ctx.saleIds.filter((id) => id !== sale.id);
   cy.get('[data-testid="page-alert"] .alert-success .alert-text, .alert-success')
@@ -891,6 +920,7 @@ When("the Admin clicks Delete on sale {string} again and confirms", (alias: stri
     .then((msg) => {
       m5.notes.deleteSuccessMessage = String(msg).trim();
     });
+  cy.contains("tbody tr", sale.plantName).should("not.exist");
   readSalesRows().then((rows) => {
     m5.notes.rowsAfterConfirmDelete = rows;
   });
@@ -929,6 +959,12 @@ Then("confirming Delete showed {string} and removed sale {string}", (message: st
 
 Then("sale {string} is not listed on My Purchases", (_alias: string) => {
   expect(m5.notes.deletedSaleOnMyPurchases, "deleted sale not on My Purchases").to.eq(false);
+});
+
+Then("the stock of {string} on {string} increased by {int} after deletion", (shortName: string, _path: string, delta: number) => {
+  expect(m5.notes[`stock_${shortName}`], `stock of ${shortName} after deletion`).to.eq(
+    m5.notes.stockBeforeDelete + delta,
+  );
 });
 
 // ---------------------------------------------------------------- TC-SALES-UI-10

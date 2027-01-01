@@ -3,9 +3,9 @@
  * Uses the default Client account from cypress.env.json so tests are not blocked by BUG-REG-API-001.
  */
 import { Given, Then, When } from "@badeball/cypress-cucumber-preprocessor";
-import { adminApi, clientPurchase, ENDPOINTS, testPlant } from "../../api";
+import { adminApi, adminListAll, clientPurchase, ENDPOINTS, testPlant } from "../../api";
 import { fillTokens, toNumber } from "../../context";
-import { loginClientUI, m5, namedSale } from "../../sales";
+import { loginClientUI, m5, namedSale, type SaleRecord } from "../../sales";
 import { exactly, readSummary, waitForListReload } from "../../ui";
 
 const TWO_DECIMALS_REGEX = /^\d{1,3}(,\d{3})*\.\d{2}$/;
@@ -117,6 +117,12 @@ When(
     cy.location("pathname").then((pathname) => {
       m5.notes.clickedPlantDetailsPath = pathname;
     });
+    // Return to /client/purchases so any failure screenshot (e.g. BUG-PUR-UI-001) shows the My Purchases page.
+    cy.visit("/client/purchases");
+    pageReady();
+    readSummary().then((summary) => {
+      m5.notes.defaultClientPurchaseTotal = summary.total;
+    });
   },
 );
 
@@ -169,6 +175,18 @@ Then(
     });
   },
 );
+
+Then("My Purchases showed only the default Client's own purchases and no other Client's purchases", () => {
+  cy.env(["clientUsername"], { log: false }).then(({ clientUsername }) => {
+    adminListAll<SaleRecord>(ENDPOINTS.sales).then((allSales) => {
+      const ownCount = allSales.filter((s) => s.customerType === "CLIENT" && s.customer === clientUsername).length;
+      expect(
+        m5.notes.defaultClientPurchaseTotal,
+        `My Purchases total for "${clientUsername}" should not include other Clients' purchases (BUG-PUR-API-001)`,
+      ).to.eq(ownCount);
+    });
+  });
+});
 
 Then("the Purchase Date of sale {string} on My Purchases matches the Sri Lanka Sold date on Admin Sales", (alias: string) => {
   const sale = namedSale(alias);

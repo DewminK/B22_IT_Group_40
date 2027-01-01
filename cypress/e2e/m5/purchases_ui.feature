@@ -21,10 +21,11 @@ Feature: Client My Purchases UI
     And the Admin has created sale "S1" of 2 "Cactus Mini SM"
     And the default Client has purchased sale "P2" of 3 "Cactus Mini SM"
     And the default Client has purchased sale "P5" of 1 "Aloe Vera SM"
-    When the default Client opens My Purchases, inspects the columns, Sri Lanka times and clicks the first plant name
-    And the Admin checks the Sold date of sale "P5" on the Admin Sales page
+    When the Admin checks the Sold date of sale "P5" on the Admin Sales page
+    And the default Client opens My Purchases, inspects the columns, Sri Lanka times and clicks the first plant name
     Then My Purchases displayed the columns Plant, Quantity, Unit Price, Total Price and Purchase Date with "My Purchases" highlighted
     And the default Client saw purchases "P5" and "P2" with two-decimal prices, no edit or cancel option and no Admin sale "S1"
+    And My Purchases showed only the default Client's own purchases and no other Client's purchases
     And the Purchase Date of sale "P5" on My Purchases matches the Sri Lanka Sold date on Admin Sales
     And clicking the first plant name opened the Plant Details page of "Aloe Vera SM"
 
