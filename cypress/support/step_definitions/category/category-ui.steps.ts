@@ -14,7 +14,7 @@ Then(
 );
 
 Then("categories are displayed in ascending order of ID", () => {
-  cy.get("tbody tr").then(($rows) => {
+  cy.get("tbody tr").should(($rows) => {
     const ids = $rows.toArray().map((row) =>
       Number(row.querySelector("td")?.textContent?.trim()),
     );
