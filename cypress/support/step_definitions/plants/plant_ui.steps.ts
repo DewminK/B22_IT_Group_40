@@ -2,19 +2,20 @@
  * Member 4 (224092J): Admin Plants pages and the Client Plant Catalog (TC-PLANT-UI-01..15).
  *
  * Page Object Model: the selectors and page actions are in the page objects
- * (pages/plant_list_page.ts, pages/plant_form_page.ts, and M6's catalog_page.ts for the catalog).
- * These steps only call the page objects and check the results.
+ * (pages/admin/PlantListPage.ts, pages/admin/PlantFormPage.ts, pages/client/PlantCatalogPage.ts),
+ * which use the shared pages in pages/common. These steps only call the page objects and check the results.
  *
  * Every scenario has one Given, one When and one Then. When steps note what they see (in `notes`),
  * and the Then steps check those notes together with the page that is open at the end.
  */
 import { Before, DataTable, Given, Then, When } from "@badeball/cypress-cucumber-preprocessor";
 import { testPlant } from "../../api";
-import { searchCatalog, visitCatalog } from "../../catalog_page";
 import { ctx, fillTokens } from "../../context";
-import { catalogCard } from "../../pages/plant_catalog_page";
-import { plantFormPage, type FieldLabel } from "../../pages/plant_form_page";
-import { plantListPage } from "../../pages/plant_list_page";
+import { plantFormPage, type FieldLabel } from "../../pages/admin/PlantFormPage";
+import { plantListPage } from "../../pages/admin/PlantListPage";
+import { plantCatalogPage } from "../../pages/client/PlantCatalogPage";
+import { adminLayout } from "../../pages/common/AdminLayout";
+import { confirmDialog } from "../../pages/common/ConfirmDialog";
 import { deleteAfterScenario, findPlantByName } from "../../plants";
 
 /** Bootstrap's red for invalid fields (#dc3545). */
@@ -32,22 +33,22 @@ Before(() => {
 
 /** The message at the top of the list after saving. Searching again clears it, so it is noted here. */
 function noteSavedMessage(): void {
-  plantListPage.pageAlert().should("be.visible");
+  adminLayout.pageAlert().should("be.visible");
   plantListPage.pageAlertText().then((text) => (notes.savedMessage = text));
 }
 
 // ---------------------------------------------------------------- opening pages
 
 Given("the Admin opens the Plants page", () => {
-  plantListPage.visit();
+  plantListPage.openAndWait();
 });
 
 Given("the Admin opens the Add Plant page", () => {
-  plantFormPage.visitAdd();
+  plantFormPage.openAdd();
 });
 
 When("the Admin opens the Edit page with the plant ID {string}", (id: string) => {
-  plantFormPage.visitEdit(id);
+  plantFormPage.openEdit(id);
 });
 
 // ---------------------------------------------------------------- the plant list
@@ -58,13 +59,13 @@ When("the Admin searches the plants for {string}", (text: string) => {
 
 When("the Admin clicks Delete on the plant {string}", (shortName: string) => {
   plantListPage.clickDelete(nameOf(shortName));
-  plantListPage.deleteDialog.messageText().then((text) => (notes.dialogText = text));
-  plantListPage.deleteDialog.buttonLabels().then((labels) => (notes.dialogButtons = labels));
+  plantListPage.dialogMessage().then((text) => (notes.dialogText = text));
+  plantListPage.dialogButtons().then((labels) => (notes.dialogButtons = labels));
 });
 
 When("the Admin clicks {string} in the delete dialog", (button: string) => {
-  if (button === "Delete") plantListPage.deleteDialog.confirm();
-  else if (button === "Cancel") plantListPage.deleteDialog.cancel();
+  if (button === "Delete") plantListPage.confirmDelete();
+  else if (button === "Cancel") plantListPage.cancelDelete();
   else throw new Error(`Unknown dialog button "${button}"`);
 });
 
@@ -72,7 +73,7 @@ When("the Admin clicks Edit on the plant {string}", (shortName: string) => {
   const plant = testPlant(shortName);
   plantListPage.clickEdit(plant.name);
   cy.location("pathname").should("eq", `/admin/plants/edit/${plant.id}`);
-  plantFormPage.waitUntilDrawn();
+  plantFormPage.waitUntilReady();
   plantFormPage.input("Plant Name").should("have.value", plant.name);
   plantFormPage.values().then((values) => (notes.editValues = values));
 });
@@ -119,9 +120,9 @@ When("the Admin opens the Category dropdown", () => {
 When("a Guest looks up the plant {string} in the Plant Catalog", (shortName: string) => {
   const plant = testPlant(shortName);
   cy.clearAllLocalStorage();
-  visitCatalog();
-  searchCatalog(plant.name);
-  catalogCard(plant.id).should("be.visible");
+  plantCatalogPage.open();
+  plantCatalogPage.search(plant.name);
+  plantCatalogPage.card(plant.id).should("be.visible");
 });
 
 // ---------------------------------------------------------------- checks: plant list
@@ -192,7 +193,7 @@ Then("the delete dialog had the buttons {string} and {string}", (first: string, 
 });
 
 Then("the delete dialog is closed and no page message is displayed", () => {
-  plantListPage.deleteDialog.root().should("not.be.visible");
+  confirmDialog.root().should("not.be.visible");
   plantListPage.pageAlertText().should("eq", "");
 });
 
@@ -201,7 +202,7 @@ Then("the message {string} was displayed after saving", (message: string) => {
 });
 
 Then("the page message {string} is displayed", (message: string) => {
-  plantListPage.pageAlert().should("be.visible").and("contain.text", message);
+  adminLayout.pageAlert().should("be.visible").and("contain.text", message);
 });
 
 // ---------------------------------------------------------------- checks: Add / Edit Plant form
@@ -214,7 +215,7 @@ Then("the Add Plant form shows these messages in red below the fields:", (table:
 });
 
 Then("the Admin stays on the Add Plant page", () => {
-  cy.location("pathname").should("eq", plantFormPage.addPath);
+  cy.location("pathname").should("eq", plantFormPage.path);
 });
 
 Then("the Category dropdown starts with {string}", (text: string) => {
@@ -243,7 +244,7 @@ Then("{string} and a {string} button are displayed instead of the plant form", (
 // ---------------------------------------------------------------- checks: Plant Catalog
 
 Then("the Plant Catalog shows the price {string} for {string}", (price: string, shortName: string) => {
-  catalogCard(testPlant(shortName).id).find(".plant-price").should(($price) =>
+  plantCatalogPage.card(testPlant(shortName).id).find(".plant-price").should(($price) =>
     expect(normalize($price.text()), "price on the card").to.contain(price),
   );
 });
