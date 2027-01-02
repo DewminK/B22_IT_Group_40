@@ -15,7 +15,10 @@
     "test:m2:ui": "cypress run --expose \"tags=@m2 and @ui\"",
     "test:m2:no-known-bugs": "cypress run --expose \"tags=@m2 and not @known-bug\"",
     "check:steps": "node scripts/check-steps.cjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "allure:clean": "node -e \"require('fs').rmSync('allure-results',{recursive:true,force:true})\"",
+    "allure:report": "allure generate --clean",
+    "allure:open": "allure open"
   },
   "keywords": [],
   "author": "",
@@ -24,7 +27,11 @@
     "@badeball/cypress-cucumber-preprocessor": "^28.0.1",
     "@bahmutov/cypress-esbuild-preprocessor": "^2.2.8",
     "@types/node": "^26.6.12",
+    "allure": "^3.34.1",
+    "allure-cypress": "^3.17.0",
+    "allure-js-commons": "^3.17.0",
     "cypress": "^16.6.0",
+    "cypress-on-fix": "^1.1.0",
     "esbuild": "^0.28.2",
     "typescript": "^7.1.2"
   },
