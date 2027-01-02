@@ -45,7 +45,7 @@ pipeline {
               script: '''
                 git fetch -q --no-tags origin "+refs/heads/$CHANGE_TARGET:refs/remotes/origin/$CHANGE_TARGET" || true
                 git diff --name-only "origin/$CHANGE_TARGET...HEAD" \\
-                  | sed -nE 's#^cypress/(e2e|support/step_definitions)/(m[0-9]+)/.*#\\2#p' \\
+                  | sed -nE 's#^cypress/(e2e|support/step_definitions)/([^/]+)/.*#\\2#p' \\
                   | sort -u \\
                   | while read -r m; do
                       if find "cypress/e2e/$m" -name "*.feature" 2>/dev/null | grep -q .; then
