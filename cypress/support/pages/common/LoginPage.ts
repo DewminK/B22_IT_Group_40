@@ -22,6 +22,14 @@ class LoginPage extends BasePage {
   submitButton() { return cy.get('[data-testid="login-submit"]'); }
   alert() { return cy.get(ALERT); }
   alertText() { return cy.get(`${ALERT} .alert-text`); }
+  alertBox() { return cy.get(`${ALERT} .alert`); }
+  successText() { return cy.get(`${ALERT} .alert-success .alert-text`); }
+  alertCloseButton() { return cy.get(`${ALERT} .alert .btn-close`); }
+
+  /** The alert text, or "" when the open page shows no login alert. */
+  readAlertText(): Cypress.Chainable<string> {
+    return cy.get("body").then(($body) => $body.find(`${ALERT} .alert-text`).text().trim());
+  }
 
   logIn(username: string, password: string): void {
     this.input("Username").type(username);

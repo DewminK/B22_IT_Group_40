@@ -10,4 +10,9 @@ export class BasePage {
     cy.visit(`${this.path}${query}`);
     this.waitUntilReady();
   }
+
+  waitUntilOpen(): void {
+    cy.location("pathname").should("eq", this.path);
+    this.waitUntilReady();
+  }
 }
