@@ -1,81 +1,46 @@
 import { DataTable, Given, Then, When } from "@badeball/cypress-cucumber-preprocessor";
 import { createPlant, testPlant } from "../../api";
-import { submitLoginForm } from "../../auth";
 import { ctx, fillTokens, type PageVisit } from "../../context";
+import { clientHeader } from "../../pages/common/ClientHeader";
+import { clientLoginPage } from "../../pages/common/LoginPage";
+import { authLinks } from "../../pages/client/AuthLinks";
+import { buyPlantPage } from "../../pages/client/BuyPlantPage";
+import { plantCatalogPage } from "../../pages/client/PlantCatalogPage";
+import { registrationPage } from "../../pages/client/RegistrationPage";
 
 const REGISTER_API = "**/api/client/public/auth/register";
-const SUBMIT = '[data-testid="register-submit"]';
 const RED = "rgb(220, 53, 69)";
 
-const FIELD_ID: Record<string, string> = {
-  "Full Name": "fullName",
-  Email: "email",
-  Username: "username",
-  Password: "password",
-  "Confirm Password": "confirmPassword",
-};
-
-const LINKS: Record<string, string> = {
-  "Already have an account? Log in": '[data-testid="login-link"]',
-  "Don't have an account? Register": '[data-testid="register-link"]',
-  "Continue as Guest": '[data-testid="continue-as-guest"]',
-};
-
 const BUY_PLANT = "Buy";
-
-function field(label: string): Cypress.Chainable<JQuery<HTMLElement>> {
-  const id = FIELD_ID[label];
-  if (!id) throw new Error(`Unknown registration field "${label}"`);
-  return cy.get(`#${id}`);
-}
-
-function linkSelector(text: string): string {
-  const selector = LINKS[text];
-  if (!selector) throw new Error(`Unknown link "${text}"`);
-  return selector;
-}
 
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 
 function expectLink(text: string): void {
-  cy.get(linkSelector(text))
+  authLinks
+    .link(text)
     .should("be.visible")
     .parent()
     .should(($parent) => expect(normalize($parent.text())).to.contain(text));
 }
 
 function expectFieldMessage(label: string, message: string): void {
-  field(label).should("have.class", "is-invalid");
-  field(label)
-    .parent()
-    .find(".invalid-feedback")
+  registrationPage.field(label).should("have.class", "is-invalid");
+  registrationPage
+    .fieldMessage(label)
     .should("be.visible")
     .and("have.css", "color", RED)
     .and("have.text", message);
 }
 
-function pageReady(): void {
-  cy.get("body").should("not.have.class", "d-none");
-}
-
-const buyPage = () => `/client/plants/${testPlant(BUY_PLANT).id}/buy`;
+const buyPage = () => buyPlantPage.pathOf(testPlant(BUY_PLANT).id);
 
 function noteVisit(name: string): void {
-  pageReady();
-  cy.location().then((location) => {
-    cy.get("body").then(($body) => {
-      const links: Record<string, string> = {};
-      Object.entries(LINKS).forEach(([text, selector]) => {
-        const link = $body.find(selector).get(0) as unknown as HTMLAnchorElement | undefined;
-        if (link) links[text] = link.href;
+  clientLoginPage.waitUntilReady();
+  cy.location().then(({ pathname, search }) => {
+    authLinks.addresses().then((links) => {
+      clientLoginPage.readAlertText().then((message) => {
+        ctx.visits[name] = { pathname, returnTo: new URLSearchParams(search).get("returnTo"), message, links };
       });
-      const visit: PageVisit = {
-        pathname: location.pathname,
-        returnTo: new URLSearchParams(location.search).get("returnTo"),
-        message: $body.find('[data-testid="login-alert"] .alert-text').text().trim(),
-        links,
-      };
-      ctx.visits[name] = visit;
     });
   });
 }
@@ -94,68 +59,65 @@ function waitToLeave(pathname: string): void {
 
 Given("a Guest opens the Registration page", () => {
   cy.intercept("POST", REGISTER_API).as("register");
-  cy.visit("/client/register");
-  pageReady();
+  registrationPage.open();
 });
 
 Then("the logo, {string} and the title {string} are displayed", (brand: string, title: string) => {
-  cy.get('[data-testid="register-logo"]').should("be.visible");
-  cy.get('[data-testid="brand-name"]').should("be.visible").and("have.text", brand);
-  cy.get('[data-testid="register-title"]').should("be.visible").and("have.text", title);
+  registrationPage.logo().should("be.visible");
+  registrationPage.brandName().should("be.visible").and("have.text", brand);
+  registrationPage.title().should("be.visible").and("have.text", title);
 });
 
 Then("these fields are displayed in this order, each marked with {string}:", (marker: string, table: DataTable) => {
   const labels = table.raw().flat();
-  cy.get("#register-form label.form-label")
+  registrationPage
+    .labels()
     .should("have.length", labels.length)
     .each(($label, index) => {
-      const ownText = $label.clone().children().remove().end().text().trim();
-      expect(ownText, `label ${index + 1}`).to.eq(labels[index]);
-      expect($label.find("span.text-danger").text(), `mark on ${labels[index]}`).to.eq(marker);
-      expect($label.attr("for"), `field of ${labels[index]}`).to.eq(FIELD_ID[labels[index]]);
-      field(labels[index]).should("be.visible");
+      const { text, mark, fieldId } = registrationPage.readLabel($label);
+      expect(text, `label ${index + 1}`).to.eq(labels[index]);
+      expect(mark, `mark on ${labels[index]}`).to.eq(marker);
+      expect(fieldId, `field of ${labels[index]}`).to.eq(registrationPage.fieldId(labels[index]));
+      registrationPage.field(labels[index]).should("be.visible");
     });
 });
 
 Then("the hint {string} is displayed below the {string} field", (hint: string, label: string) => {
-  field(label).parent().find(".form-text").should("be.visible").and("have.text", hint);
+  registrationPage.fieldHint(label).should("be.visible").and("have.text", hint);
 });
 
 When("the Guest enters {string} in the {string} field", (value: string, label: string) => {
-  field(label).clear();
-  field(label).type(fillTokens(value));
+  registrationPage.enter(label, fillTokens(value));
 });
 
 Then("the {string} field masks the characters", (label: string) => {
-  field(label).should("have.attr", "type", "password").invoke("val").should("not.be.empty");
+  registrationPage.field(label).should("have.attr", "type", "password").invoke("val").should("not.be.empty");
 });
 
 Then("the Register button and the {string} link are displayed", (link: string) => {
-  cy.get(SUBMIT).should("be.visible").and("have.text", "Register");
+  registrationPage.submitButton().should("be.visible").and("have.text", "Register");
   expectLink(link);
 });
 
 When("the Guest leaves all the registration fields empty", () => {
-  Object.keys(FIELD_ID).forEach((label) => {
-    field(label).clear();
-    field(label).should("have.value", "");
+  registrationPage.fieldLabels.forEach((label) => {
+    registrationPage.enter(label, "");
+    registrationPage.field(label).should("have.value", "");
   });
 });
 
 When("the Guest fills the registration form with:", (table: DataTable) => {
   Object.entries(table.rowsHash()).forEach(([label, raw]) => {
-    const value = fillTokens(raw);
-    field(label).clear();
-    if (value) field(label).type(value, { delay: 0 });
+    registrationPage.enter(label, fillTokens(raw), { delay: 0 });
   });
 });
 
 When("the Guest clicks the Register button", () => {
-  cy.get(SUBMIT).click();
+  registrationPage.submitButton().click();
 });
 
 Then("the Guest stays on the Registration page", () => {
-  cy.location("pathname").should("eq", "/client/register");
+  cy.location("pathname").should("eq", registrationPage.path);
 });
 
 Then("no registration request is sent", () => {
@@ -185,11 +147,11 @@ Given("the registration API responds slowly", () => {
 });
 
 When("the Guest double-clicks the Register button", () => {
-  cy.get(SUBMIT).dblclick();
+  registrationPage.submitButton().dblclick();
 });
 
 Then("the Register button is disabled until the response arrives", () => {
-  cy.get(SUBMIT).should("be.disabled");
+  registrationPage.submitButton().should("be.disabled");
   cy.wait("@register");
 });
 
@@ -206,48 +168,48 @@ Then("the text {string} is not shown", (text: string) => {
 Then(
   "the Client login page is displayed with the logo, the title {string}, the {string} link and the {string} link",
   (title: string, firstLink: string, secondLink: string) => {
-    cy.location("pathname").should("eq", "/client/login");
-    cy.get('[data-testid="login-logo"]').should("be.visible");
-    cy.get('[data-testid="login-title"]').should("be.visible").and("have.text", title);
+    cy.location("pathname").should("eq", clientLoginPage.path);
+    clientLoginPage.logo().should("be.visible");
+    clientLoginPage.title().should("be.visible").and("have.text", title);
     expectLink(firstLink);
     expectLink(secondLink);
   },
 );
 
 Then("the message {string} is displayed at the top of the login card", (message: string) => {
-  cy.get('[data-testid="login-alert"] .alert-success').should("be.visible").find(".alert-text").should("have.text", message);
-  cy.get('[data-testid="login-alert"]').closest(".card").should("exist");
-  cy.get('[data-testid="login-alert"]').next().should("have.attr", "data-testid", "login-form");
+  clientLoginPage.successText().should("be.visible").and("have.text", message);
+  clientLoginPage.alert().closest(".card").should("exist");
+  clientLoginPage.alert().next().should("have.attr", "data-testid", "login-form");
 });
 
 Then("the Client login page is displayed with {string}", (message: string) => {
-  cy.location("pathname").should("eq", "/client/login");
-  cy.get('[data-testid="login-alert"] .alert-success .alert-text').should("be.visible").and("have.text", message);
+  cy.location("pathname").should("eq", clientLoginPage.path);
+  clientLoginPage.successText().should("be.visible").and("have.text", message);
 });
 
 Then("the message can be closed with its × button", () => {
-  cy.get('[data-testid="login-alert"] .alert .btn-close').should("be.visible").click();
-  cy.get('[data-testid="login-alert"] .alert').should("not.exist");
+  clientLoginPage.alertCloseButton().should("be.visible").click();
+  clientLoginPage.alertBox().should("not.exist");
 });
 
 Then("the header shows the Login and Register links", () => {
-  cy.get('[data-testid="header-login"]').should("be.visible").and("contain.text", "Login");
-  cy.get('[data-testid="header-register"]').should("be.visible").and("contain.text", "Register");
-  cy.get('[data-testid="header-username"]').should("not.exist");
+  clientHeader.link("Login").should("be.visible").and("contain.text", "Login");
+  clientHeader.link("Register").should("be.visible").and("contain.text", "Register");
+  clientHeader.username().should("not.exist");
 });
 
 When("the Guest clicks the {string} link", (text: string) => {
   cy.location("pathname").then((from) => {
-    cy.get(linkSelector(text)).click();
+    authLinks.link(text).click();
     waitToLeave(from);
     noteVisit(`after clicking "${text}"`);
   });
 });
 
 When("the Client logs in with the username {string} and the password {string}", (username: string, password: string) => {
-  cy.get('[data-testid="login-form"]').should("be.visible");
+  clientLoginPage.form().should("be.visible");
   noteVisit("before logging in");
-  submitLoginForm(fillTokens(username), fillTokens(password));
+  clientLoginPage.logIn(fillTokens(username), fillTokens(password));
 });
 
 // ---------------------------------------------------------------- returnTo (TC-REG-UI-12)
@@ -257,28 +219,24 @@ Given("a plant with stock above 0 exists", () => {
 });
 
 Given("the Guest opens the Plant Catalog", () => {
-  cy.visit("/client/plants");
-  pageReady();
+  plantCatalogPage.open();
 });
 
 When("the Guest clicks Buy on that plant", () => {
-  const plant = testPlant(BUY_PLANT);
-  cy.get('[data-testid="catalog-search"]').type(plant.name);
-  cy.get('[data-testid="catalog-search-button"]').click();
-  cy.get(`.plant-card[data-id="${plant.id}"] .btn-buy`).should("be.enabled").click();
-  waitToLeave("/client/plants");
+  plantCatalogPage.buy(testPlant(BUY_PLANT));
+  waitToLeave(plantCatalogPage.path);
   noteVisit("after clicking Buy");
 });
 
 Then("the Client login page opened after clicking Buy had returnTo set to the Buy Plant page of that plant", () => {
   const noted = visit("after clicking Buy");
-  expect(noted.pathname, "page after clicking Buy").to.eq("/client/login");
+  expect(noted.pathname, "page after clicking Buy").to.eq(clientLoginPage.path);
   expect(noted.returnTo, "returnTo").to.eq(buyPage());
 });
 
 Then("the Registration page opened from the {string} link had the same returnTo value", (text: string) => {
   const noted = visit(`after clicking "${text}"`);
-  expect(noted.pathname, `page after clicking "${text}"`).to.eq("/client/register");
+  expect(noted.pathname, `page after clicking "${text}"`).to.eq(registrationPage.path);
   expect(noted.returnTo, "returnTo").to.eq(buyPage());
 });
 
@@ -287,7 +245,7 @@ Then("the {string} link on that Registration page had the same returnTo value", 
   const href = noted.links[text];
   expect(href, `"${text}" link on the Registration page`).to.be.a("string");
   const url = new URL(href);
-  expect(url.pathname, "link target").to.eq("/client/login");
+  expect(url.pathname, "link target").to.eq(clientLoginPage.path);
   expect(url.searchParams.get("returnTo"), "returnTo in the link").to.eq(buyPage());
 });
 
@@ -295,7 +253,7 @@ Then(
   "the Client login page shown after registering had the same returnTo value and the message {string}",
   (message: string) => {
     const noted = visit("before logging in");
-    expect(noted.pathname, "page after registering").to.eq("/client/login");
+    expect(noted.pathname, "page after registering").to.eq(clientLoginPage.path);
     expect(noted.returnTo, "returnTo").to.eq(buyPage());
     expect(noted.message, "message on the login page").to.eq(message);
   },
@@ -303,5 +261,5 @@ Then(
 
 Then("the Buy Plant page of that plant is displayed", () => {
   cy.location("pathname").should("eq", buyPage());
-  cy.get("#plant-name").should("have.text", testPlant(BUY_PLANT).name);
+  buyPlantPage.plantName().should("have.text", testPlant(BUY_PLANT).name);
 });
