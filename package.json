@@ -6,6 +6,10 @@
   "scripts": {
     "cy:open": "cypress open",
     "test": "cypress run",
+    "test:m5": "cypress run --expose tags=@m5",
+    "test:m5:api": "cypress run --expose \"tags=@m5 and @api\"",
+    "test:m5:ui": "cypress run --expose \"tags=@m5 and @ui\"",
+    "test:m5:no-known-bugs": "cypress run --expose \"tags=@m5 and not @known-bug\"",
     "test:m2": "cypress run --expose tags=@m2",
     "test:m2:api": "cypress run --expose \"tags=@m2 and @api\"",
     "test:m2:ui": "cypress run --expose \"tags=@m2 and @ui\"",

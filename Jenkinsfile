@@ -35,6 +35,34 @@ pipeline {
       }
     }
 
+    stage('Choose tests') {
+      when { expression { env.FEATURES != '0' } }
+      steps {
+        script {
+          env.SPEC = 'cypress/e2e/**/*.feature'
+          if (env.CHANGE_TARGET) {
+            def spec = sh(
+              script: '''
+                git fetch -q --no-tags origin "+refs/heads/$CHANGE_TARGET:refs/remotes/origin/$CHANGE_TARGET" || true
+                git diff --name-only "origin/$CHANGE_TARGET...HEAD" \\
+                  | sed -nE 's#^cypress/(e2e|support/step_definitions)/(m[0-9]+)/.*#\\2#p' \\
+                  | sort -u \\
+                  | while read -r m; do
+                      if find "cypress/e2e/$m" -name "*.feature" 2>/dev/null | grep -q .; then
+                        echo "cypress/e2e/$m/**/*.feature"
+                      fi
+                    done \\
+                  | paste -sd, -
+              ''',
+              returnStdout: true
+            ).trim()
+            if (spec) { env.SPEC = spec }
+          }
+          echo "Tests to run: ${env.SPEC}"
+        }
+      }
+    }
+
     stage('Check steps') {
       when { expression { env.FEATURES != '0' } }
       steps {
@@ -79,7 +107,7 @@ pipeline {
                 clientUsername: e.CLIENT_USER, clientPassword: e.CLIENT_PASS
               }));
             '
-            npx cypress run --reporter junit --reporter-options "mochaFile=cypress/reports/junit-[hash].xml"
+            npx cypress run --spec "$SPEC" --reporter junit --reporter-options "mochaFile=cypress/reports/junit-[hash].xml"
           '''
         }
       }

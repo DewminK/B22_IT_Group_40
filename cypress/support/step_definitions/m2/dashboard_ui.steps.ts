@@ -45,7 +45,7 @@ function pageDrawn(): void {
   cy.get("body").should("not.have.class", "d-none");
 }
 
-/** Waits until the given list page is open (synchronisation, not a check of the result). */
+/** Waits until the given list page is open */
 function waitForPage(path: string): void {
   cy.location("pathname").should("eq", path);
   pageDrawn();
@@ -247,6 +247,42 @@ Then("the account {string} is not listed", (username: string) => {
 
 // ---------------------------------------------------------------- layout (TC-DASH-UI-05)
 
+const openedPages: Record<string, { path: string; title: string; highlighted: string[]; current: string[] }> = {};
+
+When("the Admin opens these pages from the left navigation panel:", (table: DataTable) => {
+  table
+    .raw()
+    .flat()
+    .forEach((item) => {
+      cy.contains("#admin-menu .nav-link", exactly(item)).then(($link) => {
+        const path = String($link.prop("pathname"));
+        cy.wrap($link).click();
+        waitForPage(path);
+      });
+      cy.document().then((doc) => {
+        const textsOfLinks = (selector: string) =>
+          [...doc.querySelectorAll(selector)].map((link) => link.textContent?.trim() ?? "");
+        openedPages[item] = {
+          path: doc.location.pathname,
+          title: doc.title,
+          highlighted: textsOfLinks("#admin-menu .nav-link.active"),
+          current: textsOfLinks('#admin-menu .nav-link[aria-current="page"]'),
+        };
+      });
+    });
+});
+
+Then("each page opened with its own path, tab title and highlighted menu item:", (table: DataTable) => {
+  table.hashes().forEach((expected) => {
+    const item = expected["Menu item"];
+    const page = openedPages[item];
+    expect(page.path, `path of ${item}`).to.eq(expected.Path);
+    expect(page.title, `tab title of ${item}`).to.eq(expected["Tab title"]);
+    expect(page.highlighted, `highlighted items on ${item}`).to.deep.eq([item]);
+    expect(page.current, `aria-current items on ${item}`).to.deep.eq([item]);
+  });
+});
+
 Then(
   "the top bar is green and shows the logo, {string}, the username {string} and a Logout button",
   (brand: string, username: string) => {
@@ -254,14 +290,12 @@ Then(
     cy.get('header.admin-topbar [data-testid="brand-logo"]').should("be.visible");
     cy.get('[data-testid="nav-username"]').should("be.visible").and("have.text", username);
     cy.get('[data-testid="nav-logout"]').should("be.visible").and("contain.text", "Logout");
-    // Checked last, so the other parts are reported even when the name is wrong (BUG-DASH-UI-001).
     cy.get("header.admin-topbar .navbar-brand").should("have.text", brand);
   },
 );
 
-// ---------------------------------------------------------------- screen widths (TC-DASH-UI-08)
+// ---------------------------------------------------------------- (TC-DASH-UI-08)
 
-/** Notes what the top bar and the left navigation panel look like now. */
 function noteLayout(name: string, width: number): void {
   cy.get("body").then(($body) => {
     const visible = (selector: string) => {
@@ -294,7 +328,6 @@ function noteLayout(name: string, width: number): void {
 
 function setWidth(width: number): void {
   cy.viewport(width, 800);
-  // Synchronisation: wait until the page has really been resized.
   cy.window().its("innerWidth").should("eq", width);
 }
 
@@ -404,7 +437,6 @@ Then("all the Dashboard values showed the counts from the summary once it had lo
 });
 
 Then("all the Dashboard values show {string}", (text: string) => {
-  // Retries until the page has shown the error state.
   cy.get(ALL_VALUES).should(($values) => {
     expect($values, "Dashboard values").to.have.length(VALUES.length);
     textsOf($values).forEach((value, index) => {

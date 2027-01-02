@@ -1,13 +1,8 @@
 @m2 @ui
 Feature: Client registration page
   A Guest creates a Client account on /client/register.
-  Test cases TC-REG-UI-01 to TC-REG-UI-13 (Member 2).
-  Every scenario has one Given, one When and one Then; extra steps use And.
   {uid} is replaced with a new unique text in every scenario, so the tests can run again and again.
-  Where the manual test uses the DevTools Network tab, the test watches the registration request
-  with cy.intercept instead.
 
-  # Every scenario starts as a Guest on the Registration page.
   Background:
     Given a Guest opens the Registration page
 
@@ -42,7 +37,6 @@ Feature: Client registration page
       | Password         | Password is required         |
       | Confirm Password | Please confirm your password |
 
-  # Same scenario, different input: one invalid field shows its exact message, and nothing is sent.
   Scenario Outline: An invalid <Field> value shows "<Message>" below the field
     When the Guest fills the registration form with:
       | Full Name        | <Full Name> |
@@ -67,7 +61,6 @@ Feature: Client registration page
       | Full Name    | Email               | Username    | Field | Message                            |
       | Nimal Perera | nimal.{uid}@gmail.c | nimal_{uid} | Email | Please enter a valid email address |
 
-    # {email:101}: p + uid padded with a's to 40 characters @ 30 b's . 25 c's .com
     @TC-REG-UI-05
     Examples: An Email of 101 characters
       | Full Name    | Email       | Username    | Field | Message                              |
@@ -130,7 +123,6 @@ Feature: Client registration page
 
   @TC-REG-UI-11
   Scenario: A Password and a Confirm Password made only of spaces are treated as empty
-    # {spaces:8}: 8 space characters (Gherkin trims the spaces in a table cell)
     When the Guest fills the registration form with:
       | Full Name        | Nimal Perera          |
       | Email            | nimal.{uid}@gmail.com |
@@ -166,7 +158,6 @@ Feature: Client registration page
 
   @TC-REG-UI-13
   Scenario: The Register button is disabled while the request is sent, so a double click creates only one account
-    # The manual test uses "Slow 3G" in DevTools; here the registration response is held back for 2 seconds.
     Given the registration API responds slowly
     When the Guest fills the registration form with:
       | Full Name        | Nimal Perera          |

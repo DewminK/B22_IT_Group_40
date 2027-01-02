@@ -1,8 +1,6 @@
 @m2 @api
 Feature: Client registration API
   POST /api/client/public/auth/register creates an Active Client account.
-  Test cases TC-REG-API-01 to TC-REG-API-11 (Member 2).
-  Every scenario has one Given, one When and one Then; extra steps use And.
   {uid} is replaced with a new unique text in every scenario, so the tests can run again and again.
 
   Background:
@@ -111,7 +109,6 @@ Feature: Client registration API
     And the response error for "username" is "Username is already taken"
     And no account with the email "adm{uid}@gmail.com" exists
 
-  # Same scenario, different input: a password that breaks one rule returns 400 with that rule's message.
   Scenario Outline: A registration with an invalid <Field> returns 400 with the exact <Field> message
     When a registration request is sent with:
       """
@@ -140,7 +137,6 @@ Feature: Client registration API
 
   @TC-REG-API-09
   Scenario: A 100-character email is accepted and a 101-character email returns 400
-    # {email:100} and {email:101}: p + uid padded with a's to 40 characters @ 30 b's . 24 or 25 c's .com
     When a registration request is sent as "100 characters" with:
       """
       {
@@ -184,9 +180,7 @@ Feature: Client registration API
     And the response field "data.username" is "trim_{uid}"
     And the User list shows the account "trim_{uid}" with the full name "Trim Test" and the email "trim{uid}@gmail.com"
 
-  # Known bug BUG-REG-API-001: the login of an account registered through the API
-  # returns 404 "User not found" instead of 200.
-  @TC-REG-API-11 @known-bug @BUG-REG-API-001
+  @TC-REG-API-11 @BUG-REG-API-001
   Scenario: A newly registered account can log in, and a wrong password is rejected with 401
     When a registration request is sent as "registration" with:
       """

@@ -1,7 +1,3 @@
-/**
- * Member 2: Client registration page (TC-REG-UI-01..13), plus the Client login page and the
- * Buy flow that TC-REG-UI-10 and TC-REG-UI-12 continue to.
- */
 import { DataTable, Given, Then, When } from "@badeball/cypress-cucumber-preprocessor";
 import { createPlant, testPlant } from "../../api";
 import { submitLoginForm } from "../../auth";
@@ -9,7 +5,6 @@ import { ctx, fillTokens, type PageVisit } from "../../context";
 
 const REGISTER_API = "**/api/client/public/auth/register";
 const SUBMIT = '[data-testid="register-submit"]';
-/** Bootstrap's red for invalid fields (#dc3545). */
 const RED = "rgb(220, 53, 69)";
 
 const FIELD_ID: Record<string, string> = {
@@ -20,14 +15,12 @@ const FIELD_ID: Record<string, string> = {
   "Confirm Password": "confirmPassword",
 };
 
-/** Links on the registration and login pages, by the text around them. */
 const LINKS: Record<string, string> = {
   "Already have an account? Log in": '[data-testid="login-link"]',
   "Don't have an account? Register": '[data-testid="register-link"]',
   "Continue as Guest": '[data-testid="continue-as-guest"]',
 };
 
-/** The plant used by TC-REG-UI-12. */
 const BUY_PLANT = "Buy";
 
 function field(label: string): Cypress.Chainable<JQuery<HTMLElement>> {
@@ -44,7 +37,6 @@ function linkSelector(text: string): string {
 
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 
-/** The link is visible and reads as the given text together with the words in front of it. */
 function expectLink(text: string): void {
   cy.get(linkSelector(text))
     .should("be.visible")
@@ -62,17 +54,12 @@ function expectFieldMessage(label: string, message: string): void {
     .and("have.text", message);
 }
 
-/** The page script has drawn the page (it hides the body until then) and is ready for input. */
 function pageReady(): void {
   cy.get("body").should("not.have.class", "d-none");
 }
 
 const buyPage = () => `/client/plants/${testPlant(BUY_PLANT).id}/buy`;
 
-/**
- * Notes the page a When step ended on: its address, returnTo value, login message and the
- * links of LINKS that are on it. The Then steps of TC-REG-UI-12 check these notes.
- */
 function noteVisit(name: string): void {
   pageReady();
   cy.location().then((location) => {
@@ -99,7 +86,6 @@ function visit(name: string): PageVisit {
   return noted;
 }
 
-/** Waits until the browser has left the given page (synchronisation after a click). */
 function waitToLeave(pathname: string): void {
   cy.location("pathname").should("not.eq", pathname);
 }
@@ -191,8 +177,6 @@ Then("the registration request is rejected with status {int}", (status: number) 
 // ---------------------------------------------------------------- double click (TC-REG-UI-13)
 
 Given("the registration API responds slowly", () => {
-  // No alias here: the request still passes the "register" intercept of the page step,
-  // which counts it once.
   cy.intercept("POST", REGISTER_API, (req) => {
     req.on("response", (res) => {
       res.setDelay(2000);
@@ -232,7 +216,6 @@ Then(
 
 Then("the message {string} is displayed at the top of the login card", (message: string) => {
   cy.get('[data-testid="login-alert"] .alert-success').should("be.visible").find(".alert-text").should("have.text", message);
-  // The alert sits in the card, above the login form.
   cy.get('[data-testid="login-alert"]').closest(".card").should("exist");
   cy.get('[data-testid="login-alert"]').next().should("have.attr", "data-testid", "login-form");
 });
@@ -262,7 +245,6 @@ When("the Guest clicks the {string} link", (text: string) => {
 });
 
 When("the Client logs in with the username {string} and the password {string}", (username: string, password: string) => {
-  // Note the login page as it was reached (TC-REG-UI-12 checks its returnTo value and message).
   cy.get('[data-testid="login-form"]').should("be.visible");
   noteVisit("before logging in");
   submitLoginForm(fillTokens(username), fillTokens(password));
@@ -281,7 +263,6 @@ Given("the Guest opens the Plant Catalog", () => {
 
 When("the Guest clicks Buy on that plant", () => {
   const plant = testPlant(BUY_PLANT);
-  // Search for the plant so its card is on the first page.
   cy.get('[data-testid="catalog-search"]').type(plant.name);
   cy.get('[data-testid="catalog-search-button"]').click();
   cy.get(`.plant-card[data-id="${plant.id}"] .btn-buy`).should("be.enabled").click();

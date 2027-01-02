@@ -1,7 +1,3 @@
-/**
- * Member 2: Client registration API (TC-REG-API-01..11).
- * The "account is registered" step is also used by registration_ui.feature.
- */
 import { Given, When, Then } from "@badeball/cypress-cucumber-preprocessor";
 import { adminListAll, ENDPOINTS, keepResponse, publicApi } from "../../api";
 import { credentials, loginRequest } from "../../auth";
@@ -12,8 +8,6 @@ When("a registration request is sent with:", (body: string) => {
   publicApi("POST", ENDPOINTS.register, JSON.parse(fillTokens(body))).then((res) => (ctx.res = res));
 });
 
-// The "as {string}" forms keep the response under a name, so a scenario can send several
-// requests in its When steps and check each of them in its Then steps.
 When("a registration request is sent as {string} with:", (name: string, body: string) => {
   publicApi("POST", ENDPOINTS.register, JSON.parse(fillTokens(body))).then((res) => keepResponse(name, res));
 });
@@ -51,16 +45,13 @@ Given("the Admin account {string} exists", (username: string) => {
   });
 });
 
-/** The saved account with this username, read back through GET /api/admin/users (not the register response). */
 function savedAccount(username: string): Cypress.Chainable<{ user: User | undefined }> {
   const expected = fillTokens(username).toLowerCase();
-  // Wrapped in an object: a .then() callback that returns undefined would pass the user list on instead.
   return adminListAll<User>(ENDPOINTS.users, { search: expected }).then((users) => ({
     user: users.find((user) => user.username.toLowerCase() === expected),
   }));
 }
 
-// Checks the state after the request, not only the response: the account really was saved.
 Then("the User list shows the account {string} as an Active Client", (username: string) => {
   savedAccount(username).then(({ user }) => {
     expect(user, `account "${fillTokens(username)}" in the User list`).to.exist;
