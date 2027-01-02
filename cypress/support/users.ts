@@ -7,7 +7,7 @@
  *
  * Exception: a Client who has to be logged in (TC-USR-API-12, TC-USR-UI-12) is the saved Client account from
  * cypress.env.json, because an account registered through the API cannot log in (BUG-REG-API-001, the
- * login returns 404 "User not found"). Its status is put back by the After hook in m1/hooks.ts.
+ * login returns 404 "User not found"). Its status is put back by the After hook in users/hooks.ts.
  */
 import { adminApi, adminListAll, ENDPOINTS, publicApi, type ApiResult } from "./api";
 import { fillTokens } from "./context";
@@ -29,7 +29,7 @@ export interface Account {
 
 export type Status = "ACTIVE" | "INACTIVE";
 
-/** Accounts created in this scenario, by username. Reset by the Before hook in m1/hooks.ts. */
+/** Accounts created in this scenario, by username. Reset by the Before hook in users/hooks.ts. */
 export const accounts: Record<string, Account> = {};
 
 /** Usernames noted from the list page by a When step, by name ("after one click"). */

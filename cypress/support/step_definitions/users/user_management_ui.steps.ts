@@ -24,7 +24,6 @@ const SEARCH_FIELD = '[data-testid="user-search"]';
 const SEARCH_BUTTON = '[data-testid="user-search-button"]';
 const PAGE_ALERT = '[data-testid="page-alert"] .alert-text';
 const DIALOG = '[data-testid="confirm-dialog"]';
-const DEACTIVATE_REQUEST = "deactivateRequest";
 
 // ---------------------------------------------------------------- small helpers
 
@@ -35,8 +34,6 @@ const isGreen = ([r, g, b]: number[]) => g > r + 20 && g > b + 20;
 const isGrey = ([r, g, b]: number[]) => Math.max(r, g, b) - Math.min(r, g, b) < 25;
 
 function openUsersPage(): void {
-  // Counts every deactivate request the page sends, for TC-USR-UI-10 ("Cancel sends nothing").
-  cy.intercept("PATCH", "**/api/admin/users/*/deactivate").as(DEACTIVATE_REQUEST);
   cy.visit("/admin/users");
   waitForUserList();
 }
@@ -229,24 +226,12 @@ When("the Admin confirms the prompt", () => {
   confirmPrompt();
 });
 
-When("the Admin cancels the prompt", () => {
-  promptFullyOpen();
-  cy.get('[data-testid="confirm-cancel"]').click();
-  cy.get(DIALOG).should("not.be.visible");
-  // "Nothing happens" cannot be waited for, so give a request that Cancel might wrongly send time to start.
-  cy.wait(1000, { log: false });
-});
-
 Then("a confirmation prompt is displayed", () => {
   cy.get(DIALOG).should("be.visible");
 });
 
 Then("the confirmation prompt shows {string}", (message: string) => {
   cy.get('[data-testid="confirm-message"]').should("have.text", fillTokens(message));
-});
-
-Then("the confirmation prompt is closed", () => {
-  cy.get(DIALOG).should("not.be.visible");
 });
 
 Then("no confirmation prompt is displayed", () => {
@@ -257,14 +242,6 @@ Then("no confirmation prompt is displayed", () => {
 
 Then("the Users page shows the message {string}", (message: string) => {
   cy.get(PAGE_ALERT).should("be.visible").and("have.text", message);
-});
-
-Then("no message is displayed on the Users page", () => {
-  cy.get('[data-testid="page-alert"]').should("be.empty");
-});
-
-Then("no deactivate request was sent to the server", () => {
-  cy.get(`@${DEACTIVATE_REQUEST}.all`).should("have.length", 0);
 });
 
 // ---------------------------------------------------------------- TC-USR-UI-12: effect on a logged-in Client

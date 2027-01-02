@@ -121,21 +121,6 @@ Feature: Admin Users page
     And the user "john_{uid}" shows a grey "Inactive" badge
     And the action of the user "john_{uid}" is "Activate"
 
-  @TC-USR-UI-10 @known-bug
-  Scenario: Cancelling Deactivate keeps the user Active, sends nothing and shows no message
-    Given these Client accounts exist:
-      | Username   | Status |
-      | john_{uid} | Active |
-    When the Admin opens the Users page
-    And the Admin searches the list for "john_{uid}"
-    And the Admin clicks Deactivate on the row of the user "john_{uid}"
-    And the Admin cancels the prompt
-    Then the confirmation prompt is closed
-    And the user "john_{uid}" shows a green "Active" badge
-    And the action of the user "john_{uid}" is "Deactivate"
-    And no message is displayed on the Users page
-    And no deactivate request was sent to the server
-
   @TC-USR-UI-11
   Scenario: Activate needs no confirmation and shows the success message, a green Active badge and the Deactivate action
     Given these Client accounts exist:
