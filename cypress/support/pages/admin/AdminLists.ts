@@ -7,6 +7,9 @@ class AdminList<Row> extends BasePage {
     super(path);
   }
 
+  /** The cells of the first row, which is the newest record on the Sales page. */
+  firstRowCells() { return cy.get("tbody tr").first().find("td"); }
+
   readAllRows(): Cypress.Chainable<{ rows: Row[]; total: number }> {
     this.waitUntilOpen();
     return collectAllPages(this.readRow);
