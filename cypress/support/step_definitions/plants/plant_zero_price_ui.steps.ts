@@ -1,7 +1,7 @@
 /** Zero price bug test for the Add Plant page (TC-PLANT-UI-16). Uses the Plant page object. */
 import { When } from "@badeball/cypress-cucumber-preprocessor";
 import { ctx } from "../../context";
-import { plantFormPage } from "../../pages/plant_form_page";
+import { plantFormPage } from "../../pages/admin/PlantFormPage";
 import { deleteAfterScenario } from "../../plants";
 
 When("the Admin submits the Add Plant form with zero price", () => {
