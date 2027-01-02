@@ -1,7 +1,7 @@
 /** Client App header navigation (TC-NAV-UI-01 and TC-NAV-UI-02). */
 import { Then, When } from "@badeball/cypress-cucumber-preprocessor";
-import { clientHeader } from "../../pages/m3/ClientHeader";
-import { clientLoginPage } from "../../pages/m3/ClientLoginPage";
+import { clientHeader } from "../../pages/common/ClientHeader";
+import { clientLoginPage } from "../../pages/common/LoginPage";
 
 // "the Admin opens {string}" is the Admin wording; Guests and Clients use this one.
 When("the user opens {string}", (path: string) => {

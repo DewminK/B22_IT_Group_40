@@ -1,4 +1,3 @@
-/** Page Object for the header (top menu) of the Client App. */
 const HEADER = "header.client-navbar";
 
 const LINKS: Record<string, string> = {
@@ -11,7 +10,6 @@ const LINKS: Record<string, string> = {
 };
 
 class ClientHeader {
-  // ---------------- elements
   root() { return cy.get(HEADER); }
   username() { return cy.get('[data-testid="header-username"]'); }
   activeLinks() { return cy.get(`${HEADER} .nav-link.active`); }
@@ -22,7 +20,6 @@ class ClientHeader {
     return cy.get(selector);
   }
 
-  // ---------------- actions
   click(name: string) {
     this.link(name).should("be.visible").click();
   }

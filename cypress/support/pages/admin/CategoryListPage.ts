@@ -1,8 +1,14 @@
 /** Page Object for the Admin category list page (/admin/categories). */
 import { exactly, openDeleteDialog, searchCategory, waitForListReload } from "../../ui";
+import { adminLayout } from "../common/AdminLayout";
+import { BasePage } from "../common/BasePage";
+import { confirmDialog as dialog } from "../common/ConfirmDialog";
+import { listPage } from "../common/ListPage";
 
-class CategoryListPage {
-  readonly path = "/admin/categories";
+class CategoryListPage extends BasePage {
+  constructor() {
+    super("/admin/categories");
+  }
 
   // ---------------- elements on the page
   rows() { return cy.get("tbody tr"); }
@@ -16,7 +22,7 @@ class CategoryListPage {
   parentFilter() { return cy.get('[data-testid="category-parent-filter"]'); }
   resetButton() { return cy.get('[data-testid="category-reset-button"]'); }
   addButton() { return cy.contains("a, button", exactly("Add Category")); }
-  columnLabel(column: string) { return cy.contains("th[data-sort] .sort-label", exactly(column)); }
+  columnLabel(column: string) { return listPage.columnLabel(column); }
   nameColumnHeader() { return cy.get('th[data-sort="name"]'); }
   editLink(name: string) { return cy.get(`a[aria-label="Edit ${name}"]`); }
   pagination() { return cy.get('[data-testid="pagination"]'); }
@@ -24,7 +30,7 @@ class CategoryListPage {
   nextPageButton() { return cy.get('[data-testid="pagination"] button[aria-label="Next page"]'); }
   previousPageButton() { return cy.get('[data-testid="pagination"] button[aria-label="Previous page"]'); }
   successAlert() { return cy.get('[data-testid="page-alert"] .alert-success'); }
-  errorAlertText() { return cy.get('[data-testid="page-alert"] .alert-danger .alert-text'); }
+  errorAlertText() { return adminLayout.errorText(); }
 
   // use these three inside pagination().within()
   pagerPreviousButton() { return cy.get('button[aria-label="Previous page"]'); }
@@ -32,17 +38,13 @@ class CategoryListPage {
   pagerNumberButtons() { return cy.get('button[aria-label^="Page "]'); }
 
   // ---------------- delete confirmation dialog
-  confirmDialog() { return cy.get("#confirm-dialog"); }
-  confirmTitle() { return cy.get("#confirm-title"); }
-  confirmMessage() { return cy.get('#confirm-dialog [data-testid="confirm-message"]'); }
-  confirmDeleteButton() { return cy.get('#confirm-dialog [data-testid="confirm-ok"]'); }
-  confirmCancelButton() { return cy.get('#confirm-dialog [data-testid="confirm-cancel"]'); }
+  confirmDialog() { return dialog.root(); }
+  confirmTitle() { return dialog.title(); }
+  confirmMessage() { return dialog.message(); }
+  confirmDeleteButton() { return dialog.okButton(); }
+  confirmCancelButton() { return dialog.cancelButton(); }
 
   // ---------------- actions
-  open(query = "") {
-    cy.visit(`${this.path}${query}`);
-  }
-
   /** Types a search term, presses Enter and waits for the new rows. */
   search(term: string) {
     cy.get("tbody tr", { log: false }).invoke("attr", "data-stale", "true");

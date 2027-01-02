@@ -16,8 +16,8 @@ import type { Category } from "../../types";
 
 import { ctx } from "../../context";
 
-import { categoryListPage } from "../../pages/m3/CategoryListPage";
-import { categoryFormPage } from "../../pages/m3/CategoryFormPage";
+import { categoryListPage } from "../../pages/admin/CategoryListPage";
+import { categoryFormPage } from "../../pages/admin/CategoryFormPage";
 
 Then(
   "the category table displays the columns ID, Name, Parent and Actions",
@@ -409,7 +409,7 @@ When("the Admin opens the Add Category page", () => {
   categoryListPage.clickAdd();
 
   cy.location("pathname")
-    .should("eq", categoryFormPage.addPath);
+    .should("eq", categoryFormPage.path);
 });
 
 Then("the Add Category page displays the required fields", () => {
