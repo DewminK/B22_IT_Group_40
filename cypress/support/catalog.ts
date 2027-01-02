@@ -1,5 +1,5 @@
 /**
- * Helpers for the Plant Catalog, Plant Details and Buy Plant tests (224024F, step_definitions/m6).
+ * Helpers for the Plant Catalog, Plant Details and Buy Plant tests (224024F, step_definitions/catalog).
  *
  * Every scenario creates its own categories and plants and adds the scenario's uid to their names
  * ("Sword Fern" becomes "Sword Fern ab12cd"). Searching for the uid therefore shows only this scenario's
