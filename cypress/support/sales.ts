@@ -1,7 +1,8 @@
 /**
- * Helpers and per-scenario state for the Member 5 Sales Management & My Purchases tests (step_definitions/m5).
+ * Helpers and per-scenario state for Member 5 Sales Management & My Purchases tests.
  * Kept separate from cypress/support/context.ts, types.ts, commands.ts and api.ts to avoid merge conflicts.
  */
+import { clientLoginPage } from "./pages/common/LoginPage";
 import type { Sale } from "./types";
 
 /** Sale / purchase record with timestamp and customerId fields returned by the Sales & Purchases APIs. */
@@ -59,16 +60,13 @@ export function sriLankaDate(offsetDays = 0): string {
 export function loginClientUI(): void {
   cy.env(["clientUsername", "clientPassword"], { log: false }).then(({ clientUsername, clientPassword }) => {
     if (!clientUsername || !clientPassword) {
-      throw new Error('"clientUsername" / "clientPassword" is missing: add it to cypress.env.json (see cypress.env.example.json)');
+      throw new Error(
+        '"clientUsername" / "clientPassword" is missing: add it to cypress.env.json (see cypress.env.example.json)',
+      );
     }
     cy.clearAllLocalStorage();
-    cy.visit("/client/login");
-    cy.get("body").should("not.have.class", "d-none");
-    cy.get('[data-testid="login-username"]').clear();
-    cy.get('[data-testid="login-username"]').type(String(clientUsername));
-    cy.get('[data-testid="login-password"]').clear();
-    cy.get('[data-testid="login-password"]').type(String(clientPassword), { log: false });
-    cy.get('[data-testid="login-submit"]').click();
-    cy.location("pathname").should("not.eq", "/client/login");
+    clientLoginPage.open();
+    clientLoginPage.logIn(String(clientUsername), String(clientPassword));
+    cy.location("pathname").should("not.eq", clientLoginPage.path);
   });
 }

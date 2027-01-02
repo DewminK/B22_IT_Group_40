@@ -1,108 +1,20 @@
 /**
  * Member 5: Admin Sales Management UI (TC-SALES-UI-01..10).
- * Follows the M2 pattern: When steps perform interactions and record observations in m5.notes,
- * while Then steps assert all expected outcomes.
+ * Uses POM classes: SalesListPage, SellPlantPage, PurchasesPage, plus common BasePage/ListPage/AdminLayout/ConfirmDialog/LoginPage.
  */
 import { DataTable, Given, Then, When } from "@badeball/cypress-cucumber-preprocessor";
 import { adminApi, adminSale, ENDPOINTS, testPlant } from "../../api";
-import { ctx, fillTokens, toNumber } from "../../context";
+import { ctx, fillTokens } from "../../context";
+import { salesListPage, type SalesRowSnapshot } from "../../pages/admin/SalesListPage";
+import { type FieldValidationError, sellPlantPage } from "../../pages/admin/SellPlantPage";
+import { purchasesPage } from "../../pages/client/PurchasesPage";
 import { loginClientUI, m5, namedSale, sriLankaDate } from "../../sales";
-import { exactly, parseSummary, readSummary, SUMMARY_PATTERN, waitForListReload } from "../../ui";
+import { readSummary } from "../../ui";
 
 const RED = "rgb(220, 53, 69)";
 /** Sri Lanka 24-hour date format: e.g. "24 Nov 2026, 11:14" (no timezone suffix). */
 const SL_DATE_REGEX = /^\d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}$/;
 const TWO_DECIMALS_REGEX = /^\d{1,3}(,\d{3})*\.\d{2}$/;
-
-interface SalesRowSnapshot {
-  plant: string;
-  quantity: number;
-  totalText: string;
-  total: number;
-  soldDate: string;
-  customer: string;
-  isAdminBadge: boolean;
-  hasDeleteButton: boolean;
-}
-
-function pageReady(): void {
-  cy.get("body").should("not.have.class", "d-none");
-}
-
-/** Waits for the Sales list to finish loading (handles both non-empty and 0-sales fresh DB states). */
-function readSalesTotalOrZero(): Cypress.Chainable<number> {
-  cy.get("tbody tr").should("have.length.greaterThan", 0).and("not.contain.text", "Loading");
-  return cy.get('[data-testid="list-summary"]').invoke("text").then((text) => {
-    const trimmed = String(text).trim();
-    return SUMMARY_PATTERN.test(trimmed) ? parseSummary(trimmed).total : 0;
-  });
-}
-
-function readSalesRows(): Cypress.Chainable<SalesRowSnapshot[]> {
-  return cy.get("tbody").then(($tbody) => {
-    const $rows = $tbody.find("tr").filter((_, tr) => Cypress.$(tr).find("td").length >= 5);
-    const rows: SalesRowSnapshot[] = [];
-    $rows.each((_, tr) => {
-      const $cells = Cypress.$(tr).find("td");
-      const $badge = Cypress.$(tr).find(".customer-admin, .badge");
-      rows.push({
-        plant: $cells.eq(0).text().trim(),
-        quantity: toNumber($cells.eq(1).text()),
-        totalText: $cells.eq(2).text().trim(),
-        total: toNumber($cells.eq(2).text()),
-        soldDate: $cells.eq(3).text().trim(),
-        customer: $cells.eq(4).text().trim(),
-        isAdminBadge: $badge.length > 0 && $badge.text().trim() === "Admin",
-        hasDeleteButton: Cypress.$(tr).find("button").filter((_, b) => /delete/i.test(b.textContent ?? "")).length > 0,
-      });
-    });
-    return rows;
-  });
-}
-
-function searchBox(): Cypress.Chainable<JQuery<HTMLElement>> {
-  return cy.get('input[placeholder="Plant name or username"], [data-testid="sales-search"]').first();
-}
-
-function filterByLabel(label: string): Cypress.Chainable<JQuery<HTMLElement>> {
-  return cy
-    .contains("label", exactly(label))
-    .invoke("attr", "for")
-    .then((id) => cy.get(`#${id}`));
-}
-
-function plantDropdown(): Cypress.Chainable<JQuery<HTMLElement>> {
-  return cy.get('select[name="plantId"], #plantId, select').first();
-}
-
-function quantityInput(): Cypress.Chainable<JQuery<HTMLElement>> {
-  return cy.get('input[name="quantity"], #quantity, input[type="number"]').first();
-}
-
-function sellSubmitButton(): Cypress.Chainable<JQuery<HTMLElement>> {
-  return cy.get('form button[type="submit"]').first();
-}
-
-function readPlantStockFromPlantsPage(shortName: string): Cypress.Chainable<number> {
-  const fullName = testPlant(shortName).name;
-  cy.visit("/admin/plants");
-  pageReady();
-  cy.get('input[type="search"], input[placeholder*="Search"], input[placeholder*="plant"], [data-testid="plants-search"]')
-    .first()
-    .clear();
-  cy.get('input[type="search"], input[placeholder*="Search"], input[placeholder*="plant"], [data-testid="plants-search"]')
-    .first()
-    .type(fullName);
-  cy.contains("button", /^\s*Search\s*$/i).click();
-  return cy
-    .contains("tbody tr", fullName)
-    .find(".quantity-value, td")
-    .then(($els) => {
-      const qtyEl = $els.filter(".quantity-value");
-      if (qtyEl.length > 0) return toNumber(qtyEl.text());
-      return toNumber($els.eq(3).text());
-    });
-}
 
 // ---------------------------------------------------------------- setup & navigation
 
@@ -121,31 +33,31 @@ Given("12 test sales exist across {string} and {string}", (plantA: string, plant
 });
 
 Given("the Admin opens the Sales page", () => {
-  cy.visit("/admin/sales");
-  pageReady();
-  readSalesTotalOrZero();
+  salesListPage.openList();
 });
 
 Given("the Admin opens the Sell Plant page", () => {
-  cy.visit("/admin/sales/new");
-  pageReady();
+  sellPlantPage.open();
 });
 
 // ---------------------------------------------------------------- TC-SALES-UI-01
 
 When("the Admin reads the Sales page details", () => {
-  cy.get("thead th").then(($ths) => {
-    m5.notes.salesColumns = [...$ths].map((th) => th.textContent?.trim() ?? "");
+  salesListPage.readColumns().then((cols) => {
+    m5.notes.salesColumns = cols;
   });
-  readSalesRows().then((rows) => {
+  salesListPage.readRows().then((rows) => {
     m5.notes.salesRows = rows;
   });
-  cy.get('[data-testid="list-summary"]').invoke("text").then((text) => {
-    m5.notes.salesSummary = String(text).trim();
+  salesListPage.readSummaryText().then((summary) => {
+    m5.notes.salesSummary = summary;
   });
-  cy.contains("a, button", /Sell Plant/i).should("be.visible").then(() => {
-    m5.notes.hasSellPlantButton = true;
-  });
+  salesListPage
+    .sellPlantButton()
+    .should("be.visible")
+    .then(() => {
+      m5.notes.hasSellPlantButton = true;
+    });
 });
 
 Then("the Sales table displays the columns:", (table: DataTable) => {
@@ -219,7 +131,7 @@ Then("the Sales summary line, the {string} button and a Delete button on each ro
 // ---------------------------------------------------------------- TC-SALES-UI-02
 
 When("the Admin notes the Sales search placeholder", () => {
-  searchBox().invoke("attr", "placeholder").then((placeholder) => {
+  salesListPage.readSearchPlaceholder().then((placeholder) => {
     m5.notes.searchPlaceholder = placeholder;
   });
 });
@@ -227,25 +139,14 @@ When("the Admin notes the Sales search placeholder", () => {
 When(
   "the Admin searches Sales for {string} using the Search button and notes the rows as {string}",
   (term: string, key: string) => {
-    const value = fillTokens(term);
-    searchBox().clear();
-    searchBox().type(value);
-    waitForListReload(() => {
-      cy.contains("button", /^\s*Search\s*$/i).click();
-    });
-    readSalesRows().then((rows) => {
+    salesListPage.searchWithButton(fillTokens(term)).then((rows) => {
       m5.notes[key] = rows;
     });
   },
 );
 
 When("the Admin searches Sales for {string} using Enter and notes the rows as {string}", (term: string, key: string) => {
-  const value = fillTokens(term);
-  searchBox().clear();
-  waitForListReload(() => {
-    searchBox().type(`${value}{enter}`);
-  });
-  readSalesRows().then((rows) => {
+  salesListPage.searchWithEnter(fillTokens(term)).then((rows) => {
     m5.notes[key] = rows;
   });
 });
@@ -253,37 +154,22 @@ When("the Admin searches Sales for {string} using Enter and notes the rows as {s
 When(
   "the Admin searches Sales for {string} using the Search button and notes the empty state as {string}",
   (term: string, key: string) => {
-    const value = fillTokens(term);
-    searchBox().clear();
-    searchBox().type(value);
-    cy.contains("button", /^\s*Search\s*$/i).click();
-    cy.contains("No sales found").should("be.visible");
-    cy.get('[data-testid="list-summary"]').invoke("text").then((summary) => {
-      m5.notes[key] = { messageVisible: true, summary: String(summary).trim() };
+    salesListPage.searchExpectingEmpty(fillTokens(term)).then((state) => {
+      m5.notes[key] = state;
     });
   },
 );
 
 When("the Admin clicks Reset on the Sales page and notes the state as {string}", (key: string) => {
-  cy.contains("button", /^\s*Reset\s*$/i).click();
-  readSummary();
-  searchBox().invoke("val").then((searchVal) => {
-    filterByLabel("Customer type")
-      .find("option:selected")
-      .invoke("text")
-      .then((filterText) => {
-        m5.notes[key] = { search: String(searchVal ?? ""), filter: String(filterText).trim() };
-      });
+  salesListPage.clickResetAndReadState().then((state) => {
+    m5.notes[key] = state;
   });
 });
 
 When(
   "the Admin selects {string} in the {string} filter and notes the rows as {string}",
   (option: string, label: string, key: string) => {
-    waitForListReload(() => {
-      filterByLabel(label).select(option);
-    });
-    readSalesRows().then((rows) => {
+    salesListPage.selectCustomerTypeFilter(label, option).then((rows) => {
       m5.notes[key] = rows;
     });
   },
@@ -292,18 +178,8 @@ When(
 When(
   "the Admin searches Sales for {string} using the Search button and then clicks Reset and notes the state as {string}",
   (term: string, key: string) => {
-    searchBox().clear();
-    searchBox().type(fillTokens(term));
-    cy.contains("button", /^\s*Search\s*$/i).click();
-    cy.contains("button", /^\s*Reset\s*$/i).click();
-    readSummary();
-    searchBox().invoke("val").then((searchVal) => {
-      filterByLabel("Customer type")
-        .find("option:selected")
-        .invoke("text")
-        .then((filterText) => {
-          m5.notes[key] = { search: String(searchVal ?? ""), filter: String(filterText).trim() };
-        });
+    salesListPage.searchThenResetAndReadState(fillTokens(term)).then((state) => {
+      m5.notes[key] = state;
     });
   },
 );
@@ -366,46 +242,21 @@ Then("the {string} Sales search box is empty and the filter is {string}", (key: 
 
 When("the Admin filters Sales by today in Sri Lanka time as {string}", (key: string) => {
   const today = sriLankaDate(0);
-  filterByLabel("Sold from").clear();
-  filterByLabel("Sold from").type(today);
-  filterByLabel("Sold to").clear();
-  filterByLabel("Sold to").type(today);
-  cy.contains("button", /^\s*Search\s*$/i).click();
-  readSummary();
-  readSalesRows().then((rows) => {
+  salesListPage.filterByDateRange(today, today).then((rows) => {
     m5.notes[key] = rows;
   });
 });
 
 When("the Admin filters Sales by a future date {string} to {string} as {string}", (fromDate: string, toDate: string, key: string) => {
-  filterByLabel("Sold from").clear();
-  filterByLabel("Sold from").type(fromDate);
-  filterByLabel("Sold to").clear();
-  filterByLabel("Sold to").type(toDate);
-  cy.contains("button", /^\s*Search\s*$/i).click();
-  cy.contains("No sales found").should("be.visible").then(() => {
-    m5.notes[key] = { messageVisible: true };
+  salesListPage.filterByDateRangeExpectEmpty(fromDate, toDate).then((state) => {
+    m5.notes[key] = state;
   });
 });
 
 When("the Admin filters Sales by an invalid date range where From is after To as {string}", (key: string) => {
-  const today = sriLankaDate(0);
-  const yesterday = sriLankaDate(-1);
-  filterByLabel("Sold from").clear();
-  filterByLabel("Sold from").type(today);
-  filterByLabel("Sold to").clear();
-  filterByLabel("Sold to").type(yesterday);
-  cy.contains("button", /^\s*Search\s*$/i).click();
-  filterByLabel("Sold to")
-    .parent()
-    .find(".invalid-feedback")
-    .should("be.visible")
-    .invoke("text")
-    .then((msg) => {
-      readSalesRows().then((rows) => {
-        m5.notes[key] = { message: String(msg).trim(), rows };
-      });
-    });
+  salesListPage.filterByInvalidDateRange(sriLankaDate(0), sriLankaDate(-1)).then((result) => {
+    m5.notes[key] = result;
+  });
 });
 
 Then("the {string} Sales rows include sale {string}", (key: string, alias: string) => {
@@ -429,17 +280,8 @@ Then("the {string} Sales rows still match the {string} Sales rows", (afterKey: s
 When(
   "the Admin filters Sales by leap day {string} to {string} as {string}",
   (fromDate: string, toDate: string, key: string) => {
-    cy.intercept("GET", "**/api/admin/sales*").as("leapDaySalesReq");
-    filterByLabel("Sold from").clear();
-    filterByLabel("Sold from").type(fromDate);
-    filterByLabel("Sold to").clear();
-    filterByLabel("Sold to").type(toDate);
-    cy.contains("button", /^\s*Search\s*$/i).click();
-    cy.wait("@leapDaySalesReq").then(({ response }) => {
-      cy.get("body").then(($body) => {
-        const alertText = $body.find('[data-testid="page-alert"] .alert-danger, .alert-danger').text().trim();
-        m5.notes[key] = { status: response?.statusCode, alertText };
-      });
+    salesListPage.filterByLeapDay(fromDate, toDate).then((result) => {
+      m5.notes[key] = result;
     });
   },
 );
@@ -453,7 +295,7 @@ Then("the {string} Sales state showed no server error", (key: string) => {
 
 When("the Admin notes the Sales pagination on page 1", () => {
   readSummary().then((summary) => {
-    readSalesRows().then((rows) => {
+    salesListPage.readRows().then((rows) => {
       m5.notes.page1Summary = summary;
       m5.notes.page1Rows = rows;
     });
@@ -462,56 +304,30 @@ When("the Admin notes the Sales pagination on page 1", () => {
 
 When("the Admin sorts Sales ascending and descending by {string}", (column: string) => {
   const results = (m5.notes.sortResults ??= {});
-  waitForListReload(() => {
-    cy.contains("th[data-sort] .sort-label", exactly(column)).click();
+  salesListPage.toggleSortAscendingAndDescending(column).then((res) => {
+    results[column] = res;
   });
-  cy.contains("th[data-sort] .sort-label", exactly(column))
-    .closest("th")
-    .invoke("attr", "aria-sort")
-    .then((ascAttr) => {
-      readSalesRows().then((ascRows) => {
-        waitForListReload(() => {
-          cy.contains("th[data-sort] .sort-label", exactly(column)).click();
-        });
-        cy.contains("th[data-sort] .sort-label", exactly(column))
-          .closest("th")
-          .invoke("attr", "aria-sort")
-          .then((descAttr) => {
-            readSalesRows().then((descRows) => {
-              results[column] = { ascAttr, descAttr, ascRows, descRows };
-            });
-          });
-      });
-    });
 });
 
 When("the Admin clicks the non-sortable {string} Sales column header", (column: string) => {
-  readSalesRows().then((before) => {
-    cy.contains("thead th", exactly(column)).click();
-    readSalesRows().then((after) => {
-      m5.notes.customerSort = { before, after };
-    });
+  salesListPage.clickNonSortableHeader(column).then((res) => {
+    m5.notes.customerSort = res;
   });
 });
 
 When("the Admin navigates to Sales page 2, then Previous, then visits {string}", (outOfRangePath: string) => {
-  waitForListReload(() => {
-    cy.get('[data-testid="pagination"]').contains("button", /^2$/).click();
-  });
+  salesListPage.goToPage(2);
   cy.location("search").then((page2Search) => {
-    readSalesRows().then((page2Rows) => {
+    salesListPage.readRows().then((page2Rows) => {
       m5.notes.page2Search = page2Search;
       m5.notes.page2Rows = page2Rows;
     });
   });
-  waitForListReload(() => {
-    cy.get('[data-testid="pagination"] button[aria-label="Previous page"]').click();
-  });
-  readSalesRows().then((backToPage1Rows) => {
+  salesListPage.clickPreviousPage();
+  salesListPage.readRows().then((backToPage1Rows) => {
     m5.notes.backToPage1Rows = backToPage1Rows;
   });
-  cy.visit(outOfRangePath);
-  pageReady();
+  salesListPage.openPath(outOfRangePath);
   readSummary().then((clampedSummary) => {
     m5.notes.clampedSummary = clampedSummary;
   });
@@ -554,59 +370,37 @@ Then("visiting {string} displayed the last Sales page", (_path: string) => {
 // ---------------------------------------------------------------- TC-SALES-UI-05 & 06
 
 When("the Admin clicks the {string} button", (label: string) => {
-  readSalesTotalOrZero().then((total) => {
+  salesListPage.readTotalOrZero().then((total) => {
     m5.notes.salesCountBeforeSell = total;
   });
-  cy.contains("a, button", label).click();
-  pageReady();
+  salesListPage.clickActionButton(label);
 });
 
 When("the Admin inspects the Sell Plant page and its Plant dropdown options", () => {
-  cy.location("pathname").then((pathname) => {
-    m5.notes.sellPagePath = pathname;
+  sellPlantPage.readInitialDetails().then((details) => {
+    m5.notes.sellPagePath = details.pathname;
+    m5.notes.hasSalesBreadcrumb = details.hasSalesBreadcrumb;
+    m5.notes.initialQuantity = details.initialQuantity;
+    m5.notes.plantOptions = details.plantOptions;
   });
-  cy.get('nav[aria-label="breadcrumb"] a, .breadcrumb a')
-    .contains(/Sales/i)
-    .should("be.visible")
-    .then(() => {
-      m5.notes.hasSalesBreadcrumb = true;
-    });
-  quantityInput().invoke("val").then((val) => {
-    m5.notes.initialQuantity = String(val ?? "");
-  });
-  plantDropdown()
-    .find("option")
-    .then(($opts) => {
-      m5.notes.plantOptions = [...$opts].map((o) => o.textContent?.trim() ?? "");
-    });
 });
 
 When("the Admin selects {string} and enters quantity {string} on the Sell Plant page", (shortName: string, qty: string) => {
-  const fullName = testPlant(shortName).name;
-  plantDropdown()
-    .find("option")
-    .contains(fullName)
-    .invoke("val")
-    .then((val) => {
-      plantDropdown().select(String(val));
-    });
-  quantityInput().clear();
-  quantityInput().type(qty);
+  sellPlantPage.selectPlantAndQuantity(testPlant(shortName).name, qty);
 });
 
 When("the Admin clicks Cancel on the Sell Plant page", () => {
-  cy.contains("a, button", /^\s*Cancel\s*$/i).click();
-  pageReady();
+  sellPlantPage.clickCancel();
   cy.location("pathname").then((pathname) => {
     m5.notes.pathAfterCancel = pathname;
   });
-  readSalesTotalOrZero().then((total) => {
+  salesListPage.readTotalOrZero().then((total) => {
     m5.notes.salesCountAfterCancel = total;
   });
 });
 
 When("the Admin checks the stock of {string} on {string}", (shortName: string, _path: string) => {
-  readPlantStockFromPlantsPage(shortName).then((stock) => {
+  salesListPage.readPlantStockFromPlantsPage(testPlant(shortName).name).then((stock) => {
     m5.notes[`stock_${shortName}`] = stock;
   });
 });
@@ -643,35 +437,23 @@ Then("the stock of {string} on {string} is {int}", (shortName: string, _path: st
 });
 
 When("the Admin notes the Sell Plant summary line", () => {
-  cy.contains(/Unit price .+ × .+ = Total .+/i)
-    .should("be.visible")
-    .invoke("text")
-    .then((text) => {
-      m5.notes.sellSummary = String(text).replace(/\s+/g, " ").trim();
-    });
+  sellPlantPage.readSummaryLine().then((text) => {
+    m5.notes.sellSummary = text;
+  });
 });
 
 When("the Admin submits the Sell Plant form", () => {
-  cy.intercept("POST", "**/api/admin/sales").as("createSale");
-  sellSubmitButton().click();
-  cy.wait("@createSale").then(({ response }) => {
-    if (response?.statusCode === 201 && response.body?.data?.id) {
-      ctx.saleIds.push(response.body.data.id);
-    }
+  sellPlantPage.submitAndCaptureCreatedSaleId().then((saleId) => {
+    if (saleId !== null) ctx.saleIds.push(saleId);
   });
 });
 
 When("the Admin notes the success message and first row of the Sales list", () => {
-  cy.location("pathname").should("eq", "/admin/sales");
-  pageReady();
-  cy.get('[data-testid="page-alert"] .alert-success .alert-text, .alert-success')
-    .first()
-    .should("be.visible")
-    .invoke("text")
-    .then((text) => {
-      m5.notes.sellSuccessMessage = String(text).trim();
-    });
-  readSalesRows().then((rows) => {
+  salesListPage.waitUntilOpen();
+  salesListPage.readSuccessAlert().then((text) => {
+    m5.notes.sellSuccessMessage = text;
+  });
+  salesListPage.readRows().then((rows) => {
     m5.notes.newestSaleRow = rows[0];
   });
 });
@@ -700,70 +482,54 @@ Then(
 
 When("the Admin submits the Sell Plant form with invalid inputs for {string} and notes each error", (shortName: string) => {
   const fullName = testPlant(shortName).name;
-  const submit = () => sellSubmitButton().click();
-  const readErrors = () =>
-    cy.get(".invalid-feedback:visible").then(($els) =>
-      [...$els].map((el) => ({ text: el.textContent?.trim() ?? "", color: getComputedStyle(el).color })),
-    );
 
   // 1. Empty plant & quantity
-  submit();
-  readErrors().then((errs) => {
+  sellPlantPage.submitExpectingValidationErrors().then((errs) => {
     m5.notes.emptyErrors = errs;
   });
 
   // Select Jade Plant SM for remaining checks
-  plantDropdown()
-    .find("option")
-    .contains(fullName)
-    .invoke("val")
-    .then((val) => plantDropdown().select(String(val)));
+  sellPlantPage.selectPlant(fullName);
 
   // 2. Quantity 0
-  quantityInput().clear();
-  quantityInput().type("0");
-  submit();
-  readErrors().then((errs) => {
+  sellPlantPage.enterQuantity("0");
+  sellPlantPage.submitExpectingValidationErrors().then((errs) => {
     m5.notes.zeroErrors = errs;
   });
 
   // 3. Quantity 4 (exceeds stock 3)
-  quantityInput().clear();
-  quantityInput().type("4");
-  submit();
-  readErrors().then((errs) => {
+  sellPlantPage.enterQuantity("4");
+  sellPlantPage.submitExpectingValidationErrors().then((errs) => {
     m5.notes.exceedErrors = errs;
   });
 
   // 4. Quantity 2.5 (decimal)
-  quantityInput().clear();
-  quantityInput().type("2.5");
-  submit();
-  readErrors().then((errs) => {
+  sellPlantPage.enterQuantity("2.5");
+  sellPlantPage.submitExpectingValidationErrors().then((errs) => {
     m5.notes.decimalErrors = errs;
   });
 });
 
 Then("the empty Sell Plant submission showed {string} and {string} in red", (msg1: string, msg2: string) => {
-  const errs = m5.notes.emptyErrors as { text: string; color: string }[];
+  const errs = m5.notes.emptyErrors as FieldValidationError[];
   expect(errs.map((e) => e.text), "empty errors").to.include(msg1).and.include(msg2);
   errs.forEach((e) => expect(e.color, `color of ${e.text}`).to.eq(RED));
 });
 
 Then("submitting quantity 0 showed {string} in red", (msg: string) => {
-  const errs = m5.notes.zeroErrors as { text: string; color: string }[];
+  const errs = m5.notes.zeroErrors as FieldValidationError[];
   expect(errs.map((e) => e.text), "zero errors").to.include(msg);
   errs.forEach((e) => expect(e.color, `color of ${e.text}`).to.eq(RED));
 });
 
 Then("submitting quantity 4 showed {string} in red", (msg: string) => {
-  const errs = m5.notes.exceedErrors as { text: string; color: string }[];
+  const errs = m5.notes.exceedErrors as FieldValidationError[];
   expect(errs.map((e) => e.text), "exceed errors").to.include(msg);
   errs.forEach((e) => expect(e.color, `color of ${e.text}`).to.eq(RED));
 });
 
 Then("submitting quantity 2.5 showed {string} in red", (msg: string) => {
-  const errs = m5.notes.decimalErrors as { text: string; color: string }[];
+  const errs = m5.notes.decimalErrors as FieldValidationError[];
   expect(errs.map((e) => e.text), "decimal errors").to.include(msg);
   errs.forEach((e) => expect(e.color, `color of ${e.text}`).to.eq(RED));
 });
@@ -772,84 +538,24 @@ Then("submitting quantity 2.5 showed {string} in red", (msg: string) => {
 
 When("the Admin prepares to sell 1 {string}, sells all 3 via API, and submits the stale form", (shortName: string) => {
   const fullName = testPlant(shortName).name;
-  plantDropdown()
-    .find("option")
-    .contains(fullName)
-    .invoke("val")
-    .then((val) => plantDropdown().select(String(val)));
-  quantityInput().clear();
-  quantityInput().type("1");
-
+  sellPlantPage.selectPlantAndQuantity(fullName, "1");
   adminSale(shortName, 3).its("status").should("eq", 201);
-  cy.intercept("POST", "**/api/admin/sales").as("staleSoldOutSale");
-  cy.intercept("GET", "**/api/admin/plants*").as("reloadPlantsAfterSoldOut");
-  sellSubmitButton().click();
-  cy.wait("@staleSoldOutSale");
-
-  cy.get('[role="alert"]:visible, .alert:visible, .invalid-feedback:visible')
-    .first()
-    .should("be.visible")
-    .invoke("text")
-    .then((msg) => {
-      cy.location("pathname").then((pathname) => {
-        plantDropdown()
-          .find("option")
-          .should(($opts) => {
-            const texts = [...$opts].map((o) => o.textContent?.trim() ?? "");
-            expect(texts.some((o) => o.includes(fullName)), "sold-out plant removed from dropdown").to.eq(false);
-          })
-          .then(($opts) => {
-            m5.notes.soldOutStale = {
-              message: String(msg).trim(),
-              pathname,
-              options: [...$opts].map((o) => o.textContent?.trim() ?? ""),
-            };
-          });
-      });
-    });
+  sellPlantPage.submitStaleFormAndExpectRemoval(fullName, "staleSoldOutSale").then((result) => {
+    m5.notes.soldOutStale = result;
+  });
 });
 
 When(
   "the Admin reloads the Sell Plant page, prepares to sell 1 {string}, deletes it via API, and submits the stale form",
   (shortName: string) => {
     const target = testPlant(shortName);
-    cy.reload();
-    pageReady();
-    plantDropdown()
-      .find("option")
-      .contains(target.name)
-      .invoke("val")
-      .then((val) => plantDropdown().select(String(val)));
-    quantityInput().clear();
-    quantityInput().type("1");
-
+    sellPlantPage.reload();
+    sellPlantPage.selectPlantAndQuantity(target.name, "1");
     adminApi("DELETE", `${ENDPOINTS.plants}/${target.id}`).its("status").should("eq", 200);
     ctx.plantIds = ctx.plantIds.filter((id) => id !== target.id);
-    cy.intercept("POST", "**/api/admin/sales").as("staleDeletedSale");
-    sellSubmitButton().click();
-    cy.wait("@staleDeletedSale");
-
-    cy.get('[role="alert"]:visible, .alert:visible, .invalid-feedback:visible')
-      .first()
-      .should("be.visible")
-      .invoke("text")
-      .then((msg) => {
-        cy.location("pathname").then((pathname) => {
-          plantDropdown()
-            .find("option")
-            .should(($opts) => {
-              const texts = [...$opts].map((o) => o.textContent?.trim() ?? "");
-              expect(texts.some((o) => o.includes(target.name)), "deleted plant removed from dropdown").to.eq(false);
-            })
-            .then(($opts) => {
-              m5.notes.deletedStale = {
-                message: String(msg).trim(),
-                pathname,
-                options: [...$opts].map((o) => o.textContent?.trim() ?? ""),
-              };
-            });
-        });
-      });
+    sellPlantPage.submitStaleFormAndExpectRemoval(target.name, "staleDeletedSale").then((result) => {
+      m5.notes.deletedStale = result;
+    });
   },
 );
 
@@ -881,24 +587,11 @@ Then(
 
 When("the Admin clicks Delete on sale {string}, inspects the dialog and cancels", (alias: string) => {
   const sale = namedSale(alias);
-  cy.contains("tbody tr", sale.plantName).contains("button", /^\s*Delete\s*$/i).click();
-  cy.get("#confirm-dialog.modal.show, .modal.show")
-    .should("be.visible")
-    .and("have.css", "opacity", "1");
-  // Wait for Bootstrap's 300ms modal fade transition to finish (Bootstrap ignores hide() while _isTransitioning is true).
-  cy.wait(350);
-  cy.get("#confirm-dialog.modal.show, .modal.show").then(($modal) => {
-    m5.notes.deleteDialogText = $modal.find(".modal-body").text().replace(/\s+/g, " ").trim();
-    m5.notes.deleteDialogHasCancel =
-      $modal.find("button").filter((_, b) => /^Cancel$/i.test(b.textContent?.trim() ?? "")).length > 0;
-    m5.notes.deleteDialogHasDelete =
-      $modal.find("button").filter((_, b) => /^Delete$/i.test(b.textContent?.trim() ?? "")).length > 0;
-  });
-  cy.get("#confirm-dialog.modal.show, .modal.show").contains("button", /^\s*Cancel\s*$/i).click();
-  cy.get("#confirm-dialog, .modal").should("not.have.class", "show").and("not.be.visible");
-  cy.wait(350);
-  readSalesRows().then((rows) => {
-    m5.notes.rowsAfterCancelDelete = rows;
+  salesListPage.openDeleteDialogAndCancel(sale.plantName).then((res) => {
+    m5.notes.deleteDialogText = res.text;
+    m5.notes.deleteDialogHasCancel = res.hasCancel;
+    m5.notes.deleteDialogHasDelete = res.hasDelete;
+    m5.notes.rowsAfterCancelDelete = res.rowsAfterCancel;
   });
 });
 
@@ -908,40 +601,19 @@ When("the Admin clicks Delete on sale {string} again and confirms", (alias: stri
   adminApi("GET", `${ENDPOINTS.plants}/${plantId}`).then((res) => {
     m5.notes.stockBeforeDelete = res.body.data.quantity;
   });
-  cy.intercept("DELETE", "**/api/admin/sales/*").as("deleteSaleReq");
-  cy.intercept("GET", "**/api/admin/sales*").as("reloadSalesAfterDelete");
-  cy.contains("tbody tr", sale.plantName).contains("button", /^\s*Delete\s*$/i).click();
-  cy.get("#confirm-dialog.modal.show, .modal.show")
-    .should("be.visible")
-    .and("have.css", "opacity", "1");
-  cy.wait(350);
-  cy.get("#confirm-dialog.modal.show, .modal.show")
-    .contains("button", /^\s*Delete\s*$/i)
-    .click();
-  cy.wait("@deleteSaleReq");
-  cy.wait("@reloadSalesAfterDelete");
-  cy.get("#confirm-dialog, .modal").should("not.have.class", "show").and("not.be.visible");
-  ctx.saleIds = ctx.saleIds.filter((id) => id !== sale.id);
-  cy.get('[data-testid="page-alert"] .alert-success .alert-text, .alert-success')
-    .first()
-    .should("be.visible")
-    .invoke("text")
-    .then((msg) => {
-      m5.notes.deleteSuccessMessage = String(msg).trim();
-    });
-  cy.contains("tbody tr", sale.plantName).should("not.exist");
-  readSalesRows().then((rows) => {
-    m5.notes.rowsAfterConfirmDelete = rows;
+  salesListPage.confirmDeleteForPlant(sale.plantName).then((res) => {
+    ctx.saleIds = ctx.saleIds.filter((id) => id !== sale.id);
+    m5.notes.deleteSuccessMessage = res.successMessage;
+    m5.notes.rowsAfterConfirmDelete = res.rowsAfterDelete;
   });
 });
 
 When("the default Client opens My Purchases to check whether sale {string} is listed", (alias: string) => {
   const sale = namedSale(alias);
   loginClientUI();
-  cy.visit("/client/purchases");
-  pageReady();
-  cy.get("body").then(($body) => {
-    m5.notes.deletedSaleOnMyPurchases = $body.text().includes(sale.plantName);
+  purchasesPage.open();
+  purchasesPage.containsPlantText(sale.plantName).then((found) => {
+    m5.notes.deletedSaleOnMyPurchases = found;
   });
 });
 
@@ -979,15 +651,13 @@ Then("the stock of {string} on {string} increased by {int} after deletion", (sho
 // ---------------------------------------------------------------- TC-SALES-UI-10
 
 When("a visitor opens {string} and then {string}", (firstPath: string, secondPath: string) => {
-  cy.visit(firstPath);
-  pageReady();
+  salesListPage.openPath(firstPath);
   cy.location("pathname").then((p1) => {
     cy.get("body").then(($b1) => {
       m5.notes.visit1 = { pathname: p1, hasSalesTable: $b1.find("tbody tr").length > 0 };
     });
   });
-  cy.visit(secondPath);
-  pageReady();
+  salesListPage.openPath(secondPath);
   cy.location("pathname").then((p2) => {
     m5.notes.visit2 = { pathname: p2 };
   });

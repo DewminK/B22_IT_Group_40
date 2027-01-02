@@ -1,49 +1,16 @@
 /**
  * Member 5: Client My Purchases UI (TC-PUR-UI-01..05).
- * Uses the default Client account from cypress.env.json so tests are not blocked by BUG-REG-API-001.
+ * Uses POM classes: PurchasesPage, SalesListPage, plus common BasePage/ListPage/ClientHeader/LoginPage.
  */
 import { Given, Then, When } from "@badeball/cypress-cucumber-preprocessor";
 import { adminApi, adminListAll, clientPurchase, ENDPOINTS, testPlant } from "../../api";
-import { fillTokens, toNumber } from "../../context";
+import { fillTokens } from "../../context";
+import { salesListPage } from "../../pages/admin/SalesListPage";
+import { type PurchaseRowSnapshot, purchasesPage } from "../../pages/client/PurchasesPage";
+import { clientLoginPage } from "../../pages/common/LoginPage";
 import { loginClientUI, m5, namedSale, type SaleRecord } from "../../sales";
-import { exactly, readSummary, waitForListReload } from "../../ui";
 
 const TWO_DECIMALS_REGEX = /^\d{1,3}(,\d{3})*\.\d{2}$/;
-
-interface PurchaseRowSnapshot {
-  plant: string;
-  quantity: number;
-  unitPrice: string;
-  totalPrice: string;
-  purchaseDate: string;
-  hasActionButtons: boolean;
-}
-
-function pageReady(): void {
-  cy.get("body").should("not.have.class", "d-none");
-}
-
-function readPurchaseRows(): Cypress.Chainable<PurchaseRowSnapshot[]> {
-  return cy.get("tbody").then(($tbody) => {
-    const $rows = $tbody.find("tr").filter((_, tr) => Cypress.$(tr).find("td").length >= 5);
-    const rows: PurchaseRowSnapshot[] = [];
-    $rows.each((_, tr) => {
-      const $cells = Cypress.$(tr).find("td");
-      rows.push({
-        plant: $cells.eq(0).text().trim(),
-        quantity: toNumber($cells.eq(1).text()),
-        unitPrice: $cells.eq(2).text().trim(),
-        totalPrice: $cells.eq(3).text().trim(),
-        purchaseDate: $cells.eq(4).text().trim(),
-        hasActionButtons:
-          Cypress.$(tr)
-            .find("button")
-            .filter((_, b) => /edit|cancel|delete/i.test(b.textContent ?? "")).length > 0,
-      });
-    });
-    return rows;
-  });
-}
 
 // ---------------------------------------------------------------- setup
 
@@ -61,16 +28,14 @@ Given("the default Client has made {int} purchases of {int} {string}", (count: n
 
 Given("the default Client logs in via UI and opens My Purchases", () => {
   loginClientUI();
-  cy.visit("/client/purchases");
-  pageReady();
-  readSummary();
+  purchasesPage.openList();
 });
 
 // ---------------------------------------------------------------- TC-PUR-UI-01
 
 When("a Guest opens {string}", (path: string) => {
   cy.visit(path);
-  pageReady();
+  purchasesPage.waitUntilReady();
   cy.location().then((loc) => {
     m5.notes.guestRedirectPathname = loc.pathname;
     m5.notes.guestRedirectReturnTo = new URLSearchParams(loc.search).get("returnTo");
@@ -79,13 +44,9 @@ When("a Guest opens {string}", (path: string) => {
 
 When("the default Client logs in on the Client login page", () => {
   cy.env(["clientUsername", "clientPassword"], { log: false }).then(({ clientUsername, clientPassword }) => {
-    cy.get('[data-testid="login-username"]').clear();
-    cy.get('[data-testid="login-username"]').type(String(clientUsername));
-    cy.get('[data-testid="login-password"]').clear();
-    cy.get('[data-testid="login-password"]').type(String(clientPassword), { log: false });
-    cy.get('[data-testid="login-submit"]').click();
-    cy.location("pathname").should("not.eq", "/client/login");
-    pageReady();
+    clientLoginPage.logIn(String(clientUsername), String(clientPassword));
+    cy.location("pathname").should("not.eq", clientLoginPage.path);
+    purchasesPage.waitUntilReady();
   });
 });
 
@@ -100,28 +61,23 @@ When(
   "the default Client opens My Purchases, inspects the columns, Sri Lanka times and clicks the first plant name",
   () => {
     loginClientUI();
-    cy.visit("/client/purchases");
-    pageReady();
-    readSummary();
-    cy.get("thead th").then(($ths) => {
-      m5.notes.purchaseColumns = [...$ths].map((th) => th.textContent?.trim() ?? "");
+    purchasesPage.openList();
+    purchasesPage.readColumns().then((cols) => {
+      m5.notes.purchaseColumns = cols;
     });
-    cy.contains("header a, nav a", /My Purchases/i).then(($link) => {
-      m5.notes.myPurchasesHighlighted = $link.hasClass("active") || $link.attr("aria-current") === "page";
+    purchasesPage.isNavLinkHighlighted().then((highlighted) => {
+      m5.notes.myPurchasesHighlighted = highlighted;
     });
-    readPurchaseRows().then((rows) => {
+    purchasesPage.readRows().then((rows) => {
       m5.notes.defaultClientPurchases = rows;
     });
-    cy.get("tbody tr").first().find("td").first().find("a").click();
-    pageReady();
-    cy.location("pathname").then((pathname) => {
+    purchasesPage.clickFirstPlantLink().then((pathname) => {
       m5.notes.clickedPlantDetailsPath = pathname;
     });
     // Return to /client/purchases so any failure screenshot (e.g. BUG-PUR-UI-001) shows the My Purchases page.
-    cy.visit("/client/purchases");
-    pageReady();
-    readSummary().then((summary) => {
-      m5.notes.defaultClientPurchaseTotal = summary.total;
+    purchasesPage.openList();
+    purchasesPage.readTotalCount().then((total) => {
+      m5.notes.defaultClientPurchaseTotal = total;
     });
   },
 );
@@ -129,16 +85,10 @@ When(
 When("the Admin checks the Sold date of sale {string} on the Admin Sales page", (alias: string) => {
   const sale = namedSale(alias);
   cy.loginAdminUI();
-  cy.visit("/admin/sales");
-  pageReady();
-  readSummary();
-  cy.contains("tbody tr", sale.plantName)
-    .find("td")
-    .eq(3)
-    .invoke("text")
-    .then((soldDate) => {
-      m5.notes[`adminSoldDate_${alias}`] = String(soldDate).trim();
-    });
+  salesListPage.openNonEmpty();
+  salesListPage.readSoldDateForPlant(sale.plantName).then((soldDate) => {
+    m5.notes[`adminSoldDate_${alias}`] = soldDate;
+  });
 });
 
 Then(
@@ -207,37 +157,20 @@ Then("clicking the first plant name opened the Plant Details page of {string}", 
 When(
   "the Client checks the default purchase order and sorts by Plant, Quantity, Total Price, Purchase Date and Unit Price",
   () => {
-    readPurchaseRows().then((defaultRows) => {
+    purchasesPage.readRows().then((defaultRows) => {
       m5.notes.defaultPurchaseRows = defaultRows;
     });
 
     const sortResults: Record<string, { firstAttr?: string; secondAttr?: string }> = {};
     ["Plant", "Quantity", "Total Price", "Purchase Date"].forEach((col) => {
-      waitForListReload(() => {
-        cy.contains("th[data-sort] .sort-label", exactly(col)).click();
+      purchasesPage.toggleSortColumn(col).then((res) => {
+        sortResults[col] = res;
       });
-      cy.contains("th[data-sort] .sort-label", exactly(col))
-        .closest("th")
-        .invoke("attr", "aria-sort")
-        .then((firstAttr) => {
-          waitForListReload(() => {
-            cy.contains("th[data-sort] .sort-label", exactly(col)).click();
-          });
-          cy.contains("th[data-sort] .sort-label", exactly(col))
-            .closest("th")
-            .invoke("attr", "aria-sort")
-            .then((secondAttr) => {
-              sortResults[col] = { firstAttr, secondAttr };
-            });
-        });
     });
     m5.notes.purchaseSortResults = sortResults;
 
-    readPurchaseRows().then((beforeUnitClick) => {
-      cy.contains("thead th", exactly("Unit Price")).click();
-      readPurchaseRows().then((afterUnitClick) => {
-        m5.notes.unitPriceSort = { beforeUnitClick, afterUnitClick };
-      });
+    purchasesPage.clickNonSortableHeader("Unit Price").then((res) => {
+      m5.notes.unitPriceSort = res;
     });
   },
 );
@@ -269,27 +202,23 @@ Then("clicking the {string} header did not change the My Purchases order", (_col
 // ---------------------------------------------------------------- TC-PUR-UI-04
 
 When("the Client navigates My Purchases page 1, page 2 and back via Previous", () => {
-  cy.get('[data-testid="list-summary"]').invoke("text").then((text) => {
-    m5.notes.purPage1Summary = String(text).trim();
+  purchasesPage.readSummaryText().then((text) => {
+    m5.notes.purPage1Summary = text;
   });
-  readPurchaseRows().then((rows) => {
+  purchasesPage.readRows().then((rows) => {
     m5.notes.purPage1Rows = rows;
   });
 
-  waitForListReload(() => {
-    cy.get('[data-testid="pagination"]').contains("button", /^2$/).click();
+  purchasesPage.goToPage(2);
+  purchasesPage.readSummaryText().then((text) => {
+    m5.notes.purPage2Summary = text;
   });
-  cy.get('[data-testid="list-summary"]').invoke("text").then((text) => {
-    m5.notes.purPage2Summary = String(text).trim();
-  });
-  readPurchaseRows().then((rows) => {
+  purchasesPage.readRows().then((rows) => {
     m5.notes.purPage2Rows = rows;
   });
 
-  waitForListReload(() => {
-    cy.get('[data-testid="pagination"] button[aria-label="Previous page"]').click();
-  });
-  readPurchaseRows().then((rows) => {
+  purchasesPage.clickPreviousPage();
+  purchasesPage.readRows().then((rows) => {
     m5.notes.purBackToPage1Rows = rows;
   });
 });
@@ -314,7 +243,7 @@ When(
   "the Client notes the prices of {string} before and after the Admin changes the price to {float} and checks Admin Sales",
   (shortName: string, newPrice: number) => {
     const plant = testPlant(shortName);
-    readPurchaseRows().then((rows) => {
+    purchasesPage.readRows().then((rows) => {
       m5.notes.priceBeforeChange = rows.find((r) => r.plant === plant.name);
     });
 
@@ -330,24 +259,16 @@ When(
         .should("eq", 200);
     });
 
-    cy.reload();
-    pageReady();
-    readSummary();
-    readPurchaseRows().then((rows) => {
+    purchasesPage.reload();
+    purchasesPage.readRows().then((rows) => {
       m5.notes.priceAfterChange = rows.find((r) => r.plant === plant.name);
     });
 
     cy.loginAdminUI();
-    cy.visit("/admin/sales");
-    pageReady();
-    readSummary();
-    cy.contains("tbody tr", plant.name)
-      .find("td")
-      .eq(2)
-      .invoke("text")
-      .then((totalText) => {
-        m5.notes.adminSalesTotalAfterChange = String(totalText).trim();
-      });
+    salesListPage.openNonEmpty();
+    salesListPage.readTotalPriceForPlant(plant.name).then((totalText) => {
+      m5.notes.adminSalesTotalAfterChange = totalText;
+    });
 
     adminApi("GET", `${ENDPOINTS.plants}/${plant.id}`).then((getRes) => {
       const current = getRes.body.data;
