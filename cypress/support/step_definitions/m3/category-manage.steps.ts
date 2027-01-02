@@ -9,7 +9,9 @@ import {
   testSubCategory,
 } from "../../api";
 import { ctx, fillTokens } from "../../context";
-import { exactly, openDeleteDialog, searchCategory } from "../../ui";
+import { exactly } from "../../ui";
+import { categoryListPage } from "../../pages/m3/CategoryListPage";
+import { categoryFormPage } from "../../pages/m3/CategoryFormPage";
 import type { ApiResponse, Category } from "../../types";
 
 const NONE = "None (main category)";
@@ -47,13 +49,13 @@ When("the Admin opens {string}", (path: string) => {
 });
 
 Then("the Category Name field is marked as mandatory", () => {
-  cy.get('label[for="name"] .text-danger').should("be.visible").and("have.text", "*");
+  categoryFormPage.mandatoryMark().should("be.visible").and("have.text", "*");
 });
 
 Then("the Parent Category dropdown offers None and the main categories only", () => {
   adminListAll<Category>(ENDPOINTS.categories).then((all) => {
     const expected = [NONE, ...all.filter((c) => c.parentId === null).map((c) => c.name)].sort();
-    cy.get('[data-testid="category-parent"] option').should(($options) => {
+    categoryFormPage.parentOptions().should(($options) => {
       const actual = $options.toArray().map((option) => option.textContent ?? "").sort();
       expect(actual, "parent choices").to.deep.eq(expected);
     });
@@ -61,12 +63,12 @@ Then("the Parent Category dropdown offers None and the main categories only", ()
 });
 
 Then("the category {string} is not offered as a parent", (name: string) => {
-  cy.get('[data-testid="category-parent"]').should("be.visible");
-  cy.contains('[data-testid="category-parent"] option', exactly(fillTokens(name))).should("not.exist");
+  categoryFormPage.parentDropdown().should("be.visible");
+  categoryFormPage.parentOption(fillTokens(name)).should("not.exist");
 });
 
 Then("the Admin enters the category name {string}", (name: string) => {
-  cy.get('[data-testid="category-name"]').clear().type(fillTokens(name));
+  categoryFormPage.enterName(fillTokens(name));
 });
 
 Then("the Admin clicks Save on the category form", () => {
@@ -77,11 +79,11 @@ Then("the Admin clicks Save on the category form", () => {
       if (res.statusCode === 201 && body.data) ctx.categoryIds.push(body.data.id);
     });
   });
-  cy.get('[data-testid="category-save"]').click();
+  categoryFormPage.save();
 });
 
 Then("the category name field shows the error {string}", (message: string) => {
-  cy.get('[data-testid="category-name-error"]').should("be.visible").and("have.text", message);
+  categoryFormPage.nameError().should("be.visible").and("have.text", message);
 });
 
 Then("no category named {string} exists", (name: string) => {
@@ -91,16 +93,16 @@ Then("no category named {string} exists", (name: string) => {
 });
 
 Then("the success message {string} is displayed", (message: string) => {
-  cy.get('[data-testid="page-alert"] .alert-success').should("be.visible").and("contain.text", message);
+  categoryListPage.successAlert().should("be.visible").and("contain.text", message);
 });
 
 Then("the category {string} is listed as a main category without extra spaces", (text: string) => {
   const name = fillTokens(text);
-  searchCategory(name);
-  cy.contains("tbody td.category-name", name).should(($cell) => {
+  categoryListPage.find(name);
+  categoryListPage.categoryName(name).should(($cell) => {
     expect($cell.text(), "name shown in the list").to.eq(name);
   });
-  cy.contains("tbody td.category-name", name).siblings(".category-parent").should("have.text", "—");
+  categoryListPage.categoryName(name).siblings(".category-parent").should("have.text", "—");
   categoriesNamed(name).then((found) => {
     expect(found, `saved categories named exactly "${name}"`).to.have.length(1);
   });
@@ -108,23 +110,23 @@ Then("the category {string} is listed as a main category without extra spaces", 
 
 Then("the Admin opens the Edit page of the category {string}", (text: string) => {
   const name = fillTokens(text);
-  cy.visit("/admin/categories");
-  searchCategory(name);
-  cy.get(`a[aria-label="Edit ${name}"]`).click();
+  categoryListPage.open();
+  categoryListPage.find(name);
+  categoryListPage.editLink(name).click();
   cy.location("pathname").should("match", /^\/admin\/categories\/edit\/\d+$/);
-  cy.get('[data-testid="page-title"]').should("have.text", "Edit Category");
-  cy.get("#breadcrumb-current").should("have.text", "Edit Category");
-  cy.get('[data-testid="category-name"]').should("be.visible").and("have.value", name);
+  categoryFormPage.pageTitle().should("have.text", "Edit Category");
+  categoryFormPage.breadcrumbCurrent().should("have.text", "Edit Category");
+  categoryFormPage.nameField().should("be.visible").and("have.value", name);
 });
 
 Then("the Edit Category form shows the name {string} and the parent {string}", (name: string, parent: string) => {
-  cy.get('[data-testid="category-name"]').should("have.value", fillTokens(name));
-  cy.get('[data-testid="category-parent"] option:selected').should("have.text", fillTokens(parent));
+  categoryFormPage.nameField().should("have.value", fillTokens(name));
+  categoryFormPage.selectedParent().should("have.text", fillTokens(parent));
 });
 
 Then("the category {string} is listed with parent {string}", (name: string, parent: string) => {
-  searchCategory(fillTokens(name));
-  cy.contains("tbody td.category-name", exactly(fillTokens(name)))
+  categoryListPage.find(fillTokens(name));
+  categoryListPage.categoryName(exactly(fillTokens(name)))
     .siblings(".category-parent")
     .should("have.text", fillTokens(parent));
 });
@@ -140,28 +142,28 @@ Then("the Admin opens the delete confirmation for {string}", (text: string) => {
   cy.intercept("DELETE", `**${ENDPOINTS.categories}/*`, () => {
     deleteRequests++;
   });
-  searchCategory(name);
-  openDeleteDialog(name);
+  categoryListPage.find(name);
+  categoryListPage.openDeleteDialog(name);
 });
 
 Then("the confirmation dialog asks to delete the category {string}", (name: string) => {
-  cy.get("#confirm-title").should("have.text", "Delete category");
-  cy.get('[data-testid="confirm-message"]').should(
+  categoryListPage.confirmTitle().should("have.text", "Delete category");
+  categoryListPage.confirmMessage().should(
     "have.text",
     `Are you sure you want to delete the category "${fillTokens(name)}"?`,
   );
-  cy.get('[data-testid="confirm-cancel"]').should("be.visible").and("have.text", "Cancel");
-  cy.get('[data-testid="confirm-ok"]').should("be.visible").and("have.text", "Delete");
+  categoryListPage.confirmCancelButton().should("be.visible").and("have.text", "Cancel");
+  categoryListPage.confirmDeleteButton().should("be.visible").and("have.text", "Delete");
 });
 
 Then("the Admin cancels the deletion", () => {
-  cy.get('[data-testid="confirm-cancel"]').click();
-  cy.get("#confirm-dialog").should("not.be.visible");
+  categoryListPage.confirmCancelButton().click();
+  categoryListPage.confirmDialog().should("not.be.visible");
 });
 
 Then("the category {string} is still listed and no delete request was sent", (text: string) => {
   const name = fillTokens(text);
-  cy.contains("tbody td.category-name", exactly(name)).should("be.visible");
+  categoryListPage.categoryName(exactly(name)).should("be.visible");
   categoriesNamed(name).then((found) => {
     expect(found, name).to.have.length(1);
     expect(deleteRequests, "DELETE requests").to.eq(0);
@@ -170,21 +172,21 @@ Then("the category {string} is still listed and no delete request was sent", (te
 
 Then("deleting the category {string} is refused with {string}", (text: string, message: string) => {
   const name = fillTokens(text);
-  searchCategory(name);
+  categoryListPage.find(name);
   // A new alias each time, because one scenario tries several deletions.
   const alias = `refusedDelete${++refusals}`;
   cy.intercept("DELETE", `**${ENDPOINTS.categories}/*`).as(alias);
-  openDeleteDialog(name);
-  cy.get('[data-testid="confirm-ok"]').click();
+  categoryListPage.openDeleteDialog(name);
+  categoryListPage.confirmDeleteButton().click();
   cy.wait(`@${alias}`).its("response.statusCode").should("eq", 409);
-  cy.get('[data-testid="page-alert"] .alert-danger .alert-text').should("have.text", message);
-  cy.get("#confirm-dialog").should("not.be.visible");
-  cy.contains("tbody td.category-name", exactly(name)).should("be.visible");
+  categoryListPage.errorAlertText().should("have.text", message);
+  categoryListPage.confirmDialog().should("not.be.visible");
+  categoryListPage.categoryName(exactly(name)).should("be.visible");
   categoriesNamed(name).then((found) => {
     expect(found, `${name} is not deleted`).to.have.length(1);
   });
 });
 
 Then("the category pagination controls are hidden", () => {
-  cy.get('[data-testid="pagination"]').should("be.empty");
+  categoryListPage.pagination().should("be.empty");
 });

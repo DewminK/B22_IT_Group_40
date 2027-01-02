@@ -1,36 +1,19 @@
 import { When } from "@badeball/cypress-cucumber-preprocessor";
 import { ctx } from "../../context";
+import { plantFormPage } from "../../pages/m3/PlantFormPage";
 
 When(
   "the Admin submits the Add Plant form with zero price",
   () => {
-    cy.visit("/admin/plants");
-
-    cy.contains("a, button", "Add Plant")
-      .should("be.visible")
-      .click();
-
-    cy.get('[data-testid="plant-name"]')
-      .should("be.visible")
-      .type(`Zero${ctx.uid.slice(-12)}`);
-
-    cy.get('[data-testid="plant-category"]')
-      .find("option")
-      .not('[value=""]')
-      .first()
-      .then(($option) => {
-        const categoryId = String($option.val());
-
-        cy.get('[data-testid="plant-category"]')
-          .select(categoryId);
-      });
-
-    cy.get('[data-testid="plant-price"]').type("0");
-    cy.get('[data-testid="plant-quantity"]').type("5");
+    plantFormPage.openFromPlantList();
+    plantFormPage.enterName(`Zero${ctx.uid.slice(-12)}`);
+    plantFormPage.selectFirstCategory();
+    plantFormPage.enterPrice("0");
+    plantFormPage.enterQuantity("5");
 
     cy.intercept("POST", "**/api/admin/plants").as("createPlant");
 
-    cy.get('[data-testid="plant-save"]').click();
+    plantFormPage.save();
 
     cy.wait("@createPlant").then(({ response }) => {
       expect(response, "Plant creation response").to.exist;
