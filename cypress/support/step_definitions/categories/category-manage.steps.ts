@@ -10,8 +10,8 @@ import {
 } from "../../api";
 import { ctx, fillTokens } from "../../context";
 import { exactly } from "../../ui";
-import { categoryListPage } from "../../pages/m3/CategoryListPage";
-import { categoryFormPage } from "../../pages/m3/CategoryFormPage";
+import { categoryListPage } from "../../pages/admin/CategoryListPage";
+import { categoryFormPage } from "../../pages/admin/CategoryFormPage";
 import type { ApiResponse, Category } from "../../types";
 
 const NONE = "None (main category)";

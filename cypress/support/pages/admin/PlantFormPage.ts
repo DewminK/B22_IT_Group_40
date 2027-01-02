@@ -1,8 +1,5 @@
-/**
- * Page object of the Add Plant (/admin/plants/add) and Edit Plant (/admin/plants/edit/{id}) pages,
- * Member 4 (224092J). Both pages use the same form.
- */
-const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
+/** Add Plant (/admin/plants/add) and Edit Plant (/admin/plants/edit/{id}) pages, Member 4 (224092J). */
+import { BasePage } from "../common/BasePage";
 
 export type FieldLabel = "Plant Name" | "Category" | "Price" | "Quantity";
 
@@ -13,37 +10,33 @@ const FIELDS: Record<FieldLabel, { input: string; error: string }> = {
   Quantity: { input: '[data-testid="plant-quantity"]', error: '[data-testid="plant-quantity-error"]' },
 };
 
-export class PlantFormPage {
-  readonly addPath = "/admin/plants/add";
+const SAVE = '[data-testid="plant-save"]';
 
-  private readonly saveButton = '[data-testid="plant-save"]';
-  private readonly notFoundMessage = '[data-testid="plant-not-found"]';
-  private readonly backButton = '[data-testid="back-to-plants"]';
+const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
+
+function field(label: string): { input: string; error: string } {
+  const found = FIELDS[label as FieldLabel];
+  if (!found) throw new Error(`Unknown plant form field "${label}"`);
+  return found;
+}
+
+class PlantFormPage extends BasePage {
+  input(label: FieldLabel) { return cy.get(field(label).input); }
+  /** The message element below a field. */
+  error(label: FieldLabel) { return cy.get(field(label).error); }
+  categoryOptions() { return this.input("Category").find("option"); }
+  notFound() { return cy.get('[data-testid="plant-not-found"]'); }
+  backToPlants() { return cy.get('[data-testid="back-to-plants"]'); }
 
   /** Opens the Add Plant page and waits until the categories are loaded into the dropdown. */
-  visitAdd(): void {
-    cy.visit(this.addPath);
-    this.waitUntilDrawn();
+  openAdd(): void {
+    this.open();
     this.categoryOptions().should("have.length.greaterThan", 1);
   }
 
-  visitEdit(id: string): void {
+  openEdit(id: string): void {
     cy.visit(`/admin/plants/edit/${id}`);
-    this.waitUntilDrawn();
-  }
-
-  /** Waits until the page script has drawn the page (it hides the body until then). */
-  waitUntilDrawn(): void {
-    cy.get("body").should("not.have.class", "d-none");
-  }
-
-  input(label: FieldLabel): Cypress.Chainable<JQuery<HTMLElement>> {
-    return cy.get(this.field(label).input);
-  }
-
-  /** The message element below a field. */
-  error(label: FieldLabel): Cypress.Chainable<JQuery<HTMLElement>> {
-    return cy.get(this.field(label).error);
+    this.waitUntilReady();
   }
 
   /** Types a value into a field, or selects it for Category. An empty value leaves the field empty. */
@@ -53,10 +46,10 @@ export class PlantFormPage {
   }
 
   clickSave(): void {
-    cy.get(this.saveButton).click();
+    cy.get(SAVE).click();
   }
 
-  /** Clicks Save on the Add page and waits until the list page is shown. */
+  /** Clicks Save on the Add page and waits until the plant list is shown. */
   saveNewPlant(): void {
     cy.intercept("POST", "/api/admin/plants").as("createPlant");
     this.clickSave();
@@ -64,7 +57,7 @@ export class PlantFormPage {
     this.waitForPlantList();
   }
 
-  /** Clicks Save on the Edit page and waits until the list page is shown. */
+  /** Clicks Save on the Edit page and waits until the plant list is shown. */
   saveChanges(): void {
     cy.intercept("PUT", "/api/admin/plants/*").as("savePlant");
     this.clickSave();
@@ -82,10 +75,6 @@ export class PlantFormPage {
     return cy.wrap(values, { log: false });
   }
 
-  categoryOptions(): Cypress.Chainable<JQuery<HTMLOptionElement>> {
-    return this.input("Category").find("option");
-  }
-
   categoryOptionTexts(): Cypress.Chainable<string[]> {
     return this.categoryOptions().then(($options) => [...$options].map((o) => normalize(o.textContent ?? "")));
   }
@@ -97,24 +86,10 @@ export class PlantFormPage {
       .then(($options) => [...$options].map((o) => normalize(o.textContent ?? "")));
   }
 
-  notFound(): Cypress.Chainable<JQuery<HTMLElement>> {
-    return cy.get(this.notFoundMessage);
-  }
-
-  backToPlants(): Cypress.Chainable<JQuery<HTMLElement>> {
-    return cy.get(this.backButton);
-  }
-
   private waitForPlantList(): void {
     cy.location("pathname").should("eq", "/admin/plants");
-    this.waitUntilDrawn();
-  }
-
-  private field(label: string): { input: string; error: string } {
-    const found = FIELDS[label as FieldLabel];
-    if (!found) throw new Error(`Unknown plant form field "${label}"`);
-    return found;
+    this.waitUntilReady();
   }
 }
 
-export const plantFormPage = new PlantFormPage();
+export const plantFormPage = new PlantFormPage("/admin/plants/add");

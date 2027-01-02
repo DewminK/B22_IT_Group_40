@@ -117,7 +117,8 @@ pipeline {
   post {
     always {
       junit testResults: 'cypress/reports/*.xml', allowEmptyResults: true
-      archiveArtifacts artifacts: 'cypress/reports/**, cypress/screenshots/**, cypress/videos/**', allowEmptyArchive: true
+      sh 'npm run allure:report || true'
+      archiveArtifacts artifacts: 'cypress/reports/**, cypress/screenshots/**, cypress/videos/**, allure-report/**', allowEmptyArchive: true
     }
     unsuccessful {
       sh 'docker compose -f "$SUT" logs --tail 100 qa-app || true'

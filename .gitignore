@@ -4,3 +4,5 @@ cypress/screenshots/
 cypress/downloads/
 cypress/reports/
 cypress.env.json
+allure-results/
+allure-report/

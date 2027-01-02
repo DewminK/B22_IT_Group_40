@@ -1,8 +1,11 @@
 /** Page Object for the Admin Add Category and Edit Category pages. */
 import { exactly } from "../../ui";
+import { BasePage } from "../common/BasePage";
 
-class CategoryFormPage {
-  readonly addPath = "/admin/categories/add";
+class CategoryFormPage extends BasePage {
+  constructor() {
+    super("/admin/categories/add");
+  }
 
   // ---------------- elements on the page
   heading(text: string) { return cy.contains("h1, h2", exactly(text)); }
