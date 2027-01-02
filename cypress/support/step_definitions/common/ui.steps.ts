@@ -29,7 +29,9 @@ Then("only {string} is highlighted in the left navigation panel", (item: string)
 });
 
 When("the Admin clicks {string} in the left navigation panel", (item: string) => {
-  cy.contains("#admin-menu .nav-link", exactly(item)).click();
+  cy.contains("#admin-menu .nav-link span", exactly(item))
+    .closest("a")
+    .click();
 });
 
 function filter(label: string): Cypress.Chainable<JQuery<HTMLElement>> {

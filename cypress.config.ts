@@ -10,6 +10,9 @@ export default defineConfig({
     // Wide enough for the Admin left navigation panel (it turns into a ☰ menu below 992 px).
     viewportWidth: 1280,
     viewportHeight: 800,
+
+    screenshotOnRunFailure: true,
+
     async setupNodeEvents(on, config) {
       await addCucumberPreprocessorPlugin(on, config);
       on("file:preprocessor", createBundler({ plugins: [createEsbuildPlugin(config)] }));

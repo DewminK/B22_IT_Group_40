@@ -61,6 +61,7 @@ function loginUI(role: Role): void {
         },
       },
     );
+    cy.visit("/admin/dashboard");
   });
 }
 
